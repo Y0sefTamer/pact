@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { PollarProvider, usePollar } from "@pollar/react";
 
 const PROGRAM_ID = process.env.NEXT_PUBLIC_SPIKE_PROGRAM_ID ?? "";
@@ -54,9 +54,25 @@ function Probe() {
     [wallets],
   );
 
+  useEffect(() => {
+    const onError = (event: ErrorEvent) => addLog(`window error: ${event.message}`);
+    const onRejection = (event: PromiseRejectionEvent) =>
+      addLog(`unhandled rejection: ${String(event.reason)}`);
+    window.addEventListener("error", onError);
+    window.addEventListener("unhandledrejection", onRejection);
+    return () => {
+      window.removeEventListener("error", onError);
+      window.removeEventListener("unhandledrejection", onRejection);
+    };
+  }, [addLog]);
+
   async function handleLogin() {
     addLog("login() called — provider google");
-    login({ provider: "google" });
+    try {
+      login({ provider: "google" });
+    } catch (err) {
+      addLog(`login threw: ${(err as Error).message}`);
+    }
   }
 
   async function handleFund() {

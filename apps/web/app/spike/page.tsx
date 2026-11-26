@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SpikeClient } from "./spike-client";
+import { SpikeRoot } from "./spike-root";
 
 export const metadata: Metadata = {
   title: "Pollar spike — Pact",
@@ -17,7 +17,7 @@ export default function SpikePage() {
           program PDA.
         </p>
       </header>
-      <SpikeClient />
+      <SpikeRoot />
     </main>
   );
 }
