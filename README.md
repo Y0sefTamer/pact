@@ -36,6 +36,9 @@ CARGO_HOME="$PWD/.cache/cargo" anchor build   # writes target/deploy/pact.so
 CARGO_HOME="$PWD/.cache/cargo" cargo test -p pact
 ```
 
+The LiteSVM tests load `target/deploy/pact.so`, so `anchor build` must run first. They drive real
+transactions against an in-process VM and move time by rewriting the `Clock` sysvar (no sleeps).
+
 `SCALE = 1e12`, `BPS = 10_000`, `STAYER_SHARE_BPS = 7_000`; amounts are `u64` base units, indices `u128`, all math checked.
 
 ## Pollar integration (Batch 0 result)
