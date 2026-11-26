@@ -7,5 +7,9 @@
     "dev": "pnpm --filter web dev",
     "build": "pnpm --filter web build",
     "lint": "pnpm --filter web lint"
+  },
+  "devDependencies": {
+    "@solana-program/token": "^0.18.0",
+    "@solana/kit": "^8.6.0"
   }
 }
