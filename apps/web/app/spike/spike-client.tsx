@@ -42,6 +42,11 @@ function Probe() {
 
   const addLog = useCallback((text: string) => {
     setLog((prev) => [...prev, { at: stamp(), text }]);
+    void fetch("/api/spike/log", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text }),
+    }).catch(() => undefined);
   }, []);
 
   const solanaAddress = useMemo(
