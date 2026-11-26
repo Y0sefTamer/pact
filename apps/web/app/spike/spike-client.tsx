@@ -5,6 +5,7 @@ import { PollarProvider, usePollar } from "@pollar/react";
 
 const PROGRAM_ID = process.env.NEXT_PUBLIC_SPIKE_PROGRAM_ID ?? "";
 const VAULT = process.env.NEXT_PUBLIC_SPIKE_VAULT ?? "";
+const PACT_PDA = process.env.NEXT_PUBLIC_SPIKE_PACT ?? "";
 const MINT = process.env.NEXT_PUBLIC_SPIKE_MINT ?? "";
 const RPC_URL = process.env.NEXT_PUBLIC_SOLANA_RPC_URL ?? "https://api.devnet.solana.com";
 const SEND_AMOUNT = "5000000"; // 5 USDC, 6 decimals
@@ -102,17 +103,20 @@ function Probe() {
     if (!solanaAddress) return;
     setBusy("send");
 
-    if (!VAULT || !MINT) {
-      addLog("send blocked: NEXT_PUBLIC_SPIKE_VAULT / NEXT_PUBLIC_SPIKE_MINT not set");
+    if (!PACT_PDA || !MINT || !VAULT) {
+      addLog("send blocked: NEXT_PUBLIC_SPIKE_PACT / NEXT_PUBLIC_SPIKE_MINT / NEXT_PUBLIC_SPIKE_VAULT not set");
       setBusy(null);
       return;
     }
 
-    addLog(`sendPayment SOLANA ${SEND_AMOUNT} base units of ${MINT} → PDA vault ${VAULT}`);
+    // Pollar's `destination` is the wallet owner; it derives and creates that
+    // owner's ATA. Passing the Pact PDA makes the destination token account the
+    // vault ATA we derived from the frozen seeds.
+    addLog(`sendPayment SOLANA ${SEND_AMOUNT} base units of ${MINT} → PDA owner ${PACT_PDA} (vault ATA ${VAULT})`);
     try {
       const outcome = await sendPayment({
         chain: "SOLANA",
-        destination: VAULT,
+        destination: PACT_PDA,
         amount: SEND_AMOUNT,
         mint: MINT,
       });
@@ -198,7 +202,8 @@ function Probe() {
       <section className="rounded-2xl border border-zinc-200 bg-white p-4">
         <h2 className="text-sm font-semibold text-zinc-900">3 · Sponsored transfer into the PDA vault</h2>
         <p className="mt-1 text-xs text-zinc-600">
-          5 USDC to <span className="break-all font-mono">{VAULT || "(vault not configured yet)"}</span>
+          5 USDC to the Pact PDA <span className="break-all font-mono">{PACT_PDA || "(unset)"}</span> → vault ATA{" "}
+          <span className="break-all font-mono">{VAULT || "(unset)"}</span>
         </p>
         <button
           type="button"
