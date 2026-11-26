@@ -68,4 +68,29 @@ pub mod pact {
         member.bump = ctx.bumps.member;
         Ok(())
     }
+
+    /// Permissionless: move a member's inbox balance into the vault.
+    pub fn reconcile_deposit(ctx: Context<ReconcileDeposit>) -> Result<()> {
+        ctx.accounts.apply()
+    }
+
+    /// Permissionless: close the join window and activate the pact.
+    pub fn start_pact(ctx: Context<StartPact>) -> Result<()> {
+        ctx.accounts.apply()
+    }
+
+    /// Permissionless: accrue yield up to min(now, term_end).
+    pub fn accrue_yield(ctx: Context<AccrueYield>) -> Result<()> {
+        ctx.accounts.apply()
+    }
+
+    /// Permissionless: at maturity, snapshot completion and the reserve pool.
+    pub fn finalize_pact(ctx: Context<FinalizePact>) -> Result<()> {
+        ctx.accounts.apply()
+    }
+
+    /// Permissionless: pay a matured member principal + interest + bonus.
+    pub fn claim_matured(ctx: Context<ClaimMatured>) -> Result<()> {
+        ctx.accounts.apply()
+    }
 }

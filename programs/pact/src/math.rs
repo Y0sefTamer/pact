@@ -77,9 +77,10 @@ pub fn accrue(
         } else {
             let old_gross = gross as u128;
             let available = yield_src_amount as u128;
-            skim = u64::try_from(skim as u128 * available / old_gross).map_err(|_| MathError::Overflow)?;
-            to_index =
-                u64::try_from(to_index as u128 * available / old_gross).map_err(|_| MathError::Overflow)?;
+            skim = u64::try_from(skim as u128 * available / old_gross)
+                .map_err(|_| MathError::Overflow)?;
+            to_index = u64::try_from(to_index as u128 * available / old_gross)
+                .map_err(|_| MathError::Overflow)?;
             gross = yield_src_amount;
         }
     }
@@ -151,12 +152,7 @@ mod tests {
         assert_eq!(bonus_part, 142_857);
 
         // The two components floor independently.
-        let both = owed(
-            SIX_DECIMALS_USDC,
-            (SCALE / 3) as u128,
-            (SCALE / 7) as u128,
-        )
-        .unwrap();
+        let both = owed(SIX_DECIMALS_USDC, (SCALE / 3) as u128, (SCALE / 7) as u128).unwrap();
         assert_eq!(both, 333_333 + 142_857);
 
         // Dust is bounded: a 1-unit principal against a sub-SCALE index owes 0.
@@ -198,7 +194,16 @@ mod tests {
 
     #[test]
     fn dt_clamps_at_term_end_and_never_goes_negative() {
-        let a = accrue(SIX_DECIMALS_USDC, RATE_ONE, 10, 1_000, 20, 0, u32::MAX as u64).unwrap();
+        let a = accrue(
+            SIX_DECIMALS_USDC,
+            RATE_ONE,
+            10,
+            1_000,
+            20,
+            0,
+            u32::MAX as u64,
+        )
+        .unwrap();
         assert_eq!(a.dt, 10, "dt = term_end - last_accrual_ts");
         assert_eq!(a.gross, 10 * SIX_DECIMALS_USDC);
 
@@ -210,16 +215,7 @@ mod tests {
     #[test]
     fn pro_rata_scale_down_when_the_source_runs_low() {
         // Gross would be 333_333 but only 100_000 is available.
-        let a = accrue(
-            SIX_DECIMALS_USDC,
-            RATE_THIRD,
-            0,
-            1,
-            10,
-            1_000,
-            100_000,
-        )
-        .unwrap();
+        let a = accrue(SIX_DECIMALS_USDC, RATE_THIRD, 0, 1, 10, 1_000, 100_000).unwrap();
 
         assert!(a.scaled);
         assert_eq!(a.gross, 100_000, "gross is capped at the source balance");

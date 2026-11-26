@@ -12,10 +12,28 @@ pub enum PactError {
     PactNotOpen,
     #[msg("The join window is closed")]
     JoinWindowClosed,
+    #[msg("The join window is still open")]
+    JoinWindowOpen,
     #[msg("Pact is full")]
     PactFull,
+    #[msg("Not enough funded members to start")]
+    NotEnoughMembers,
+    #[msg("Pact is not active")]
+    NotActive,
+    #[msg("The term has not ended yet")]
+    TermNotOver,
+    #[msg("Pact has not matured")]
+    NotMatured,
+    #[msg("Member is not active")]
+    MemberNotActive,
+    #[msg("Member has not funded")]
+    MemberNotFunded,
     #[msg("Invalid amount")]
     InvalidAmount,
+    #[msg("The vault cannot cover this payout")]
+    InsufficientVault,
+    #[msg("Unauthorized")]
+    Unauthorized,
     #[msg("Math overflow")]
     MathOverflow,
     #[msg("The mint does not match the pact")]
