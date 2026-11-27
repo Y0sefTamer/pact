@@ -1,0 +1,30 @@
+{
+  "cluster": "devnet",
+  "rpcUrl": "https://api.devnet.solana.com",
+  "programId": "jwTYtAaQweRVL3NQ7g8tNx28LEPTg2R7agXyPH2BBbw",
+  "authority": "24pcA3uaDXbcvcHyoeK86vhuruqnbESobwf6FLFvDwbo",
+  "mint": {
+    "address": "Bqhfm26BKzE77UwHyjUsNvtW6e73T3qf25u6yfHFVkjG",
+    "decimals": 6,
+    "symbol": "pUSDC",
+    "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+  },
+  "config": {
+    "address": "JE9JcFcqFsabwaX9WLpsCu5JEHxn9mAJ9jmF1BDHnBcc",
+    "yieldSrc": "6XCqd86EZ91xNUAxsfSPE7Pb38RyYYKn5BaEWwgKozpA",
+    "yieldBalance": "5000000000"
+  },
+  "demoPact": {
+    "creator": "24pcA3uaDXbcvcHyoeK86vhuruqnbESobwf6FLFvDwbo",
+    "pactId": "1",
+    "address": "DS5dyCnMH8mWDBdXMkjaRnkqMxYUxbAgK9BqSoxzjyXo",
+    "vault": "7NqDEe8QJTtmDse7DYFdCyNQR9pDr5daD35cBR5kUX3s",
+    "reserve": "97fJgadMzTiV51sxz5wKEEvEccdh3FN56WL14UG86vKF",
+    "template": 0,
+    "startTs": 1796403305,
+    "termEnd": 1798995305,
+    "minDeposit": "10000000",
+    "vaultBalance": "0"
+  },
+  "seededAt": "2026-11-27T16:55:07.976Z"
+}
