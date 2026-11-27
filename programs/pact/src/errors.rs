@@ -22,6 +22,8 @@ pub enum PactError {
     NotActive,
     #[msg("The term has not ended yet")]
     TermNotOver,
+    #[msg("The term has ended; claim instead")]
+    TermEnded,
     #[msg("Pact has not matured")]
     NotMatured,
     #[msg("Member is not active")]

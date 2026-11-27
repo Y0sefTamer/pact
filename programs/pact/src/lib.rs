@@ -89,6 +89,11 @@ pub mod pact {
         ctx.accounts.apply()
     }
 
+    /// Leave the pact: refund before the start, forfeit-only exit during the term.
+    pub fn early_exit(ctx: Context<EarlyExit>) -> Result<()> {
+        ctx.accounts.apply()
+    }
+
     /// Permissionless: pay a matured member principal + interest + bonus.
     pub fn claim_matured(ctx: Context<ClaimMatured>) -> Result<()> {
         ctx.accounts.apply()
