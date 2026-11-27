@@ -58,6 +58,14 @@ pub fn inbox_pda(member: &Pubkey) -> Pubkey {
     find(&[b"inbox", member.as_ref()])
 }
 
+pub fn waiver_pda(member: &Pubkey) -> Pubkey {
+    find(&[b"waiver", member.as_ref()])
+}
+
+pub fn vote_pda(waiver: &Pubkey, voter_member: &Pubkey) -> Pubkey {
+    find(&[b"vote", waiver.as_ref(), voter_member.as_ref()])
+}
+
 pub struct Harness {
     pub svm: LiteSVM,
     pub payer: Keypair,
@@ -417,6 +425,78 @@ impl Harness {
         let ix = self.early_exit_ix(pact, member, destination);
         let fee_payer = self.payer.insecure_clone();
         self.send(&[ix], &[member, &fee_payer]);
+    }
+
+    pub fn request_waiver_ix(&self, pact: Pubkey, owner: &Keypair, reason: u8) -> Instruction {
+        let member = member_pda(&pact, &owner.pubkey());
+        Instruction {
+            program_id: pact::ID,
+            accounts: pact::accounts::RequestWaiver {
+                member_owner: owner.pubkey(),
+                fee_payer: self.payer.pubkey(),
+                pact,
+                member,
+                waiver: waiver_pda(&member),
+                system_program: solana_sdk::system_program::ID,
+            }
+            .to_account_metas(None),
+            data: pact::instruction::RequestWaiver { reason }.data(),
+        }
+    }
+
+    pub fn request_waiver(&mut self, pact: Pubkey, owner: &Keypair, reason: u8) {
+        let ix = self.request_waiver_ix(pact, owner, reason);
+        let fee_payer = self.payer.insecure_clone();
+        self.send(&[ix], &[owner, &fee_payer]);
+    }
+
+    pub fn vote_waiver_ix(
+        &self,
+        pact: Pubkey,
+        requester: &Keypair,
+        voter: &Keypair,
+        destination: Pubkey,
+    ) -> Instruction {
+        let requester_member = member_pda(&pact, &requester.pubkey());
+        let voter_member = member_pda(&pact, &voter.pubkey());
+        let waiver = waiver_pda(&requester_member);
+        Instruction {
+            program_id: pact::ID,
+            accounts: pact::accounts::VoteWaiver {
+                voter: voter.pubkey(),
+                fee_payer: self.payer.pubkey(),
+                pact,
+                requester_member,
+                waiver,
+                voter_member,
+                vote: vote_pda(&waiver, &voter_member),
+                vault: vault_pda(&pact),
+                destination,
+                mint: self.mint,
+                token_program: spl_token::ID,
+                system_program: solana_sdk::system_program::ID,
+            }
+            .to_account_metas(None),
+            data: pact::instruction::VoteWaiver {}.data(),
+        }
+    }
+
+    pub fn vote_waiver(
+        &mut self,
+        pact: Pubkey,
+        requester: &Keypair,
+        voter: &Keypair,
+        destination: Pubkey,
+    ) {
+        let ix = self.vote_waiver_ix(pact, requester, voter, destination);
+        let fee_payer = self.payer.insecure_clone();
+        self.send(&[ix], &[voter, &fee_payer]);
+    }
+
+    pub fn waiver_state(&self, member: Pubkey) -> pact::state::WaiverRequest {
+        let account = waiver_pda(&member);
+        let acc = self.svm.get_account(&account).expect("waiver exists");
+        pact::state::WaiverRequest::try_deserialize(&mut acc.data.as_slice()).expect("waiver state")
     }
 
     pub fn finalize(&mut self, pact: Pubkey) {
