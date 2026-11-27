@@ -192,6 +192,9 @@ impl Harness {
         ixs: &[Instruction],
         signers: &[&Keypair],
     ) -> litesvm::types::TransactionMetadata {
+        // Fresh blockhash: two identical instruction sequences must not be
+        // rejected as duplicate transactions.
+        self.svm.expire_blockhash();
         let tx = Transaction::new_signed_with_payer(
             ixs,
             Some(&self.payer.pubkey()),
@@ -214,6 +217,7 @@ impl Harness {
         ixs: &[Instruction],
         signers: &[&Keypair],
     ) -> litesvm::types::FailedTransactionMetadata {
+        self.svm.expire_blockhash();
         let tx = Transaction::new_signed_with_payer(
             ixs,
             Some(&self.payer.pubkey()),
@@ -385,6 +389,36 @@ impl Harness {
         self.send(&[ix], &[&payer]);
     }
 
+    pub fn early_exit_ix(
+        &self,
+        pact: Pubkey,
+        member: &Keypair,
+        destination: Pubkey,
+    ) -> Instruction {
+        Instruction {
+            program_id: pact::ID,
+            accounts: pact::accounts::EarlyExit {
+                member_owner: member.pubkey(),
+                fee_payer: self.payer.pubkey(),
+                pact,
+                member: member_pda(&pact, &member.pubkey()),
+                vault: vault_pda(&pact),
+                reserve: reserve_pda(&pact),
+                destination,
+                mint: self.mint,
+                token_program: spl_token::ID,
+            }
+            .to_account_metas(None),
+            data: pact::instruction::EarlyExit {}.data(),
+        }
+    }
+
+    pub fn early_exit(&mut self, pact: Pubkey, member: &Keypair, destination: Pubkey) {
+        let ix = self.early_exit_ix(pact, member, destination);
+        let fee_payer = self.payer.insecure_clone();
+        self.send(&[ix], &[member, &fee_payer]);
+    }
+
     pub fn finalize(&mut self, pact: Pubkey) {
         let ix = Instruction {
             program_id: pact::ID,
@@ -443,6 +477,24 @@ impl Harness {
             paid_total <= deposits + (yield_funded - remaining_yield),
             "members were paid more than was saved plus yield actually transferred"
         );
+    }
+    /// Joins, funds and reconciles `count` fresh members into an Open pact.
+    pub fn join_and_fund(&mut self, pact: Pubkey, count: usize, principal: u64) -> Vec<Keypair> {
+        let members: Vec<Keypair> = (0..count).map(|_| Keypair::new()).collect();
+        for member in &members {
+            self.join_pact(pact, member);
+            self.fund_inbox(pact, member, principal);
+            self.reconcile(pact, member);
+        }
+        members
+    }
+
+    /// Each member gets a token account of their own to receive payouts.
+    pub fn payout_accounts(&mut self, members: &[Keypair]) -> Vec<Pubkey> {
+        members
+            .iter()
+            .map(|member| self.create_token_account(member.pubkey(), 0))
+            .collect()
     }
 }
 
