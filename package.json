@@ -1,13 +1,16 @@
 {
   "name": "pact",
   "private": true,
+  "type": "module",
   "version": "0.0.0",
   "packageManager": "pnpm@10.20.0",
   "scripts": {
     "dev": "pnpm --filter web dev",
     "build": "pnpm --filter web build",
     "lint": "pnpm --filter web lint",
-    "client:generate": "node packages/client/codama.mjs"
+    "client:generate": "node packages/client/codama.mjs",
+    "devnet:seed": "node scripts/devnet/seed.ts",
+    "devnet:check": "node scripts/devnet/check.ts"
   },
   "devDependencies": {
     "@pact/client": "workspace:*",
