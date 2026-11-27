@@ -87,3 +87,36 @@ pub struct Member {
     pub inbox_bump: u8,
     pub bump: u8,
 }
+
+/// One hardship request. Seeds: `["waiver", member]`, so a member can only ever
+/// have one request per pact.
+#[account]
+#[derive(InitSpace)]
+pub struct WaiverRequest {
+    pub pact: Pubkey,
+    /// The requester's `Member` PDA.
+    pub member: Pubkey,
+    pub owner: Pubkey,
+    /// Reason tag; the free text lives off-chain.
+    pub reason: u8,
+    pub created_at: i64,
+    pub expires_at: i64,
+    /// Weight allowed to vote: every funded member except the requester,
+    /// snapshotted at request time.
+    pub eligible_weight: u64,
+    pub yes_weight: u64,
+    pub executed: bool,
+    pub bump: u8,
+}
+
+/// One support vote. Seeds: `["vote", waiver, voter_member]`, so a member can
+/// only vote once per request.
+#[account]
+#[derive(InitSpace)]
+pub struct WaiverVote {
+    pub waiver: Pubkey,
+    /// The voter's `Member` PDA.
+    pub voter: Pubkey,
+    pub weight: u64,
+    pub bump: u8,
+}

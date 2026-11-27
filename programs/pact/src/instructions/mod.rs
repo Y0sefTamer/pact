@@ -6,7 +6,9 @@ pub mod finalize_pact;
 pub mod init_config;
 pub mod join_pact;
 pub mod reconcile_deposit;
+pub mod request_waiver;
 pub mod start_pact;
+pub mod vote_waiver;
 
 pub use accrue_yield::*;
 pub use claim_matured::*;
@@ -16,4 +18,6 @@ pub use finalize_pact::*;
 pub use init_config::*;
 pub use join_pact::*;
 pub use reconcile_deposit::*;
+pub use request_waiver::*;
 pub use start_pact::*;
+pub use vote_waiver::*;

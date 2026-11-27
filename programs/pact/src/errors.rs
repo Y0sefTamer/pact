@@ -30,6 +30,14 @@ pub enum PactError {
     MemberNotActive,
     #[msg("Member has not funded")]
     MemberNotFunded,
+    #[msg("This pact has used all of its waivers")]
+    TooManyWaivers,
+    #[msg("There is nobody eligible to vote on this waiver")]
+    NoEligibleVoters,
+    #[msg("This waiver request has expired")]
+    WaiverExpired,
+    #[msg("This waiver request already ran")]
+    WaiverAlreadyExecuted,
     #[msg("Invalid amount")]
     InvalidAmount,
     #[msg("The vault cannot cover this payout")]

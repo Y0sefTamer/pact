@@ -94,6 +94,18 @@ pub mod pact {
         ctx.accounts.apply()
     }
 
+    /// Ask for a hardship waiver. `reason` is a tag; free text stays off-chain.
+    pub fn request_waiver(ctx: Context<RequestWaiver>, reason: u8) -> Result<()> {
+        let waiver_bump = ctx.bumps.waiver;
+        ctx.accounts.apply(reason, waiver_bump)
+    }
+
+    /// Support-only stake-weighted vote; runs the waiver once quorum is met.
+    pub fn vote_waiver(ctx: Context<VoteWaiver>) -> Result<()> {
+        let vote_bump = ctx.bumps.vote;
+        ctx.accounts.apply(vote_bump)
+    }
+
     /// Permissionless: pay a matured member principal + interest + bonus.
     pub fn claim_matured(ctx: Context<ClaimMatured>) -> Result<()> {
         ctx.accounts.apply()
