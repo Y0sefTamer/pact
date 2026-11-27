@@ -6,9 +6,11 @@
   "scripts": {
     "dev": "pnpm --filter web dev",
     "build": "pnpm --filter web build",
-    "lint": "pnpm --filter web lint"
+    "lint": "pnpm --filter web lint",
+    "client:generate": "node packages/client/codama.mjs"
   },
   "devDependencies": {
+    "@pact/client": "workspace:*",
     "@solana-program/token": "^0.18.0",
     "@solana/kit": "^8.6.0"
   }

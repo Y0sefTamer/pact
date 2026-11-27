@@ -4,7 +4,18 @@
   "private": true,
   "type": "module",
   "main": "./src/index.ts",
+  "types": "./src/index.ts",
   "scripts": {
-    "build": "echo 'generated in Batch 5' && exit 0"
+    "generate": "node codama.mjs",
+    "build": "echo 'generated from the Anchor IDL'"
+  },
+  "dependencies": {
+    "@solana/kit": "^8.6.0",
+    "@solana/program-client-core": "^8.6.0"
+  },
+  "devDependencies": {
+    "@codama/nodes-from-anchor": "1.5.6",
+    "@codama/renderers-js": "2.9.1",
+    "codama": "1.11.0"
   }
 }
