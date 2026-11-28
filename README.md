@@ -66,6 +66,7 @@ CARGO_HOME="$PWD/.cache/cargo" anchor build   # writes target/deploy/pact.so + t
 pnpm client:generate                          # Codama: IDL -> packages/client/src/generated
 pnpm devnet:seed                              # Config + mock USDC + funded yield_src + demo pact
 pnpm devnet:check                             # create -> join -> reconcile with the generated client
+pnpm devnet:lifecycle                         # the same pact through start -> accrue -> finalize -> claim
 ```
 
 `pnpm devnet:check` is the Batch 5 proof: it generates two throwaway member keypairs, creates a pact,
@@ -73,6 +74,12 @@ joins both members, funds each inbox with a plain `transfer_checked`, reconciles
 asserts `member_count = funded_count = 2`, `total_weight = 20 USDC`, a 20 USDC vault and drained
 inboxes. Every program instruction in it comes from `@pact/client`; nothing hand-builds instruction
 data.
+
+`pnpm devnet:lifecycle` is the §5.2 check: the same flow on the **real clock** (20 s join window, 90 s
+term, no warps), then `start_pact` → `accrue_yield` mid-term → `accrue_yield` at term end →
+`finalize_pact` → `claim_matured` for both members. It asserts the exact payouts from the on-chain
+index, that the vault drains to zero, that only floor-rounding dust stays in the reserve, and the
+solvency invariant (paid out ≤ principal + yield transferred + reserve).
 
 Two operational notes: `Config` is a per-program singleton pinned to the seeded mint, so a fresh
 environment needs its own program ID (or `PACT_MINT=<a mint you control>` plus a reset); and the devnet

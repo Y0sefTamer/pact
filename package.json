@@ -10,7 +10,8 @@
     "lint": "pnpm --filter web lint",
     "client:generate": "node packages/client/codama.mjs",
     "devnet:seed": "node scripts/devnet/seed.ts",
-    "devnet:check": "node scripts/devnet/check.ts"
+    "devnet:check": "node scripts/devnet/check.ts",
+    "devnet:lifecycle": "node scripts/devnet/lifecycle.ts"
   },
   "devDependencies": {
     "@pact/client": "workspace:*",
