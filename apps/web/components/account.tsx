@@ -117,11 +117,11 @@ export type ChipsFixture = {
 };
 
 const CHIP =
-  "flex items-center gap-2 rounded-xl px-3 py-1.5 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crimson";
+  "flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crimson";
 
 export function AccountChipsView({ email, wallet, onEmail, onWallet }: ChipsFixture) {
   return (
-    <div className="flex flex-col items-stretch gap-1.5 sm:flex-row sm:items-center sm:gap-2">
+    <div className="flex items-center gap-1.5">
       <button
         type="button"
         onClick={onEmail}

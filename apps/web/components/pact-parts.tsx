@@ -70,11 +70,11 @@ export function PactHero({
               {phase} · {memberCount} of {maxMembers} joined
             </Eyebrow>
             <h1 className="display mt-5 text-[clamp(40px,6vw,72px)] text-white">{name}</h1>
-            <div className="mt-5 flex items-baseline gap-3">
-              <Money size="xl" tone="dark">
+            <div className="mt-5 flex items-end gap-3">
+              <Money size="hero" tone="dark">
                 {formatUsdc(each)}
               </Money>
-              <span className="text-sm text-muted-quiet">each</span>
+              <span className="pb-2 text-sm text-muted-quiet">each</span>
             </div>
 
             <div className="mt-6 grid max-w-[420px] grid-cols-2 gap-4 border-t border-charcoal pt-4">

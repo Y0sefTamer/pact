@@ -74,7 +74,7 @@ export function NewPact({ showDemo }: { showDemo: boolean }) {
             ← Back
           </Link>
         }
-        title="Pick a rhythm."
+        title="Pick a rhythm"
         body="Everyone in a pact deposits the same amount. The rhythm sets the amount, the join window and how long your money stays in."
       />
 
