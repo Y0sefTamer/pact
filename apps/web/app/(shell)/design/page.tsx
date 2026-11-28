@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Button, Card, Empty, Eyebrow, Money, ProgressBar, SectionTitle, Stat, StatusBadge, TxState } from "@/components/ui";
 import { FundSteps, MemberRow, PactHero } from "@/components/pact-parts";
 import { PageHero } from "@/components/page-hero";
+import { AccountStateFixtures } from "./account-fixtures";
 
 export const metadata: Metadata = {
   title: "Design system — Pact",
@@ -263,6 +264,10 @@ export default function DesignPage() {
             </div>
           </Panel>
         </div>
+      </Block>
+
+      <Block title="Account gating" hint="email adds money · wallet signs">
+        <AccountStateFixtures />
       </Block>
 
       <Block title="Invite and fund" hint="the pact screen: dark hero, members, money steps">

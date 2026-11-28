@@ -24,6 +24,7 @@ import { templateById } from "@/lib/pact/templates";
 import { memberPdaFor, type Rpc } from "@/lib/pact/read";
 import { RulesCard } from "@/components/rules-card";
 import { FundSteps, MemberRow, PactHero } from "@/components/pact-parts";
+import { WalletGate } from "@/components/account";
 import { PactWall } from "@/components/pact-wall";
 import { Button, Card, Empty, Eyebrow, ProgressBar, SectionTitle, Stat, TxState, type TxStatus } from "@/components/ui";
 
@@ -95,15 +96,7 @@ export function PactScreen({ address }: { address: string }) {
         minMembers={pact.minMembers}
         aside={
           <div className="flex flex-col gap-4">
-            {!wallet ? (
-              <Card pad="lg">
-                <Eyebrow tone="brand">Join</Eyebrow>
-                <h2 className="display mt-2 text-[26px] text-ink">Sign in to join this pact</h2>
-                <p className="mt-2 text-sm leading-relaxed text-body-soft">
-                  Use the account chips above. Joining, leaving early and group votes are signed by a wallet.
-                </p>
-              </Card>
-            ) : null}
+            {!wallet ? <WalletGate action="join this pact" /> : null}
 
             {wallet && !myMember && pact.status === OPEN ? (
               <Card pad="lg">

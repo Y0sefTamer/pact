@@ -11,6 +11,7 @@ import { formatUsdc } from "@/lib/pact/format";
 import { useWallet } from "@/lib/solana/wallet";
 import { Button, Card, Eyebrow, Money, StatusBadge, TxState, type TxStatus } from "@/components/ui";
 import { PageHero } from "@/components/page-hero";
+import { WalletGate } from "@/components/account";
 
 const windowLabel = (seconds: number) =>
   seconds >= 86_400
@@ -142,6 +143,8 @@ export function NewPact({ showDemo }: { showDemo: boolean }) {
                   {selected.name} · {selected.maxMembers} people max · one hardship pass
                 </p>
               </Card>
+
+              <WalletGate action="create a pact" />
 
               <div className="max-w-[420px]">
                 <Button onClick={() => void handleCreate()} disabled={!address || busy} loading={busy}>
