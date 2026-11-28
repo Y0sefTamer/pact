@@ -27,21 +27,52 @@ export default async function Image({ params }: { params: Promise<{ pact: string
           width: "100%",
           height: "100%",
           padding: 72,
-          background: "linear-gradient(135deg, #052e21 0%, #065f46 100%)",
-          color: "#ecfdf5",
+          background: "#0D0E11",
+          color: "#FFFFFF",
           fontFamily: "sans-serif",
         }}
       >
-        <div style={{ display: "flex", fontSize: 34, opacity: 0.85 }}>Pact · group savings recap</div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-          <div style={{ display: "flex", fontSize: 78, fontWeight: 700 }}>
-            {`${completed} of ${snapshot?.members.length ?? 0} finished together`}
+        <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
+          {/* Sharp crimson logo badge, same as the app header. */}
+          <div
+            style={{
+              display: "flex",
+              background: "#C80000",
+              color: "#FFFFFF",
+              padding: "10px 18px",
+              fontSize: 30,
+              fontWeight: 700,
+              letterSpacing: "0.04em",
+            }}
+          >
+            PACT
           </div>
-          <div style={{ display: "flex", fontSize: 44, opacity: 0.9 }}>
-            {`${formatUsdc(total)} saved · ${formatUsdc(interest, { precise: true })} interest · ${formatUsdc(bonus, { precise: true })} group bonus`}
+          <div style={{ display: "flex", fontSize: 26, color: "#94A3B8", letterSpacing: "0.08em" }}>
+            GROUP SAVINGS RECAP
           </div>
         </div>
-        <div style={{ display: "flex", fontSize: 32, opacity: 0.75 }}>Principal was never at risk. Start your own pact.</div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+          <div
+            style={{
+              display: "flex",
+              fontSize: 78,
+              fontWeight: 700,
+              lineHeight: 1.1,
+              letterSpacing: "-0.01em",
+              textTransform: "uppercase",
+              maxWidth: 1000,
+            }}
+          >
+            {`${completed} of ${snapshot?.members.length ?? 0} finished together`}
+          </div>
+          <div style={{ display: "flex", fontSize: 40, color: "#CBD5E1" }}>
+            {`${formatUsdc(total)} deposited · ${formatUsdc(interest, { precise: true })} interest · ${formatUsdc(bonus, { precise: true })} group bonus`}
+          </div>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 16, fontSize: 28, color: "#94A3B8" }}>
+          <div style={{ display: "flex", width: 56, height: 4, background: "#C80000" }} />
+          <div style={{ display: "flex" }}>Your deposit was never at risk. Start your own pact.</div>
+        </div>
       </div>
     ),
     size,

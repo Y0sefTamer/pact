@@ -10,7 +10,7 @@ const EXITED = 2;
 
 export default function RecapPage({ params }: PageProps<"/recap/[pact]">) {
   return (
-    <Suspense fallback={<p className="mt-10 text-center text-sm text-stone-500">Loading the recap…</p>}>
+    <Suspense fallback={<p className="mt-10 text-center text-sm text-muted">Loading the recap…</p>}>
       <Recap params={params} />
     </Suspense>
   );
@@ -23,8 +23,8 @@ async function Recap({ params }: Pick<PageProps<"/recap/[pact]">, "params">) {
   if (!snapshot) {
     return (
       <div className="mt-10 space-y-3 text-center">
-        <p className="text-sm text-stone-600">We couldn&apos;t find that pact.</p>
-        <Link href="/" className="text-sm text-stone-500 underline">
+        <p className="text-sm text-body-soft">We couldn&apos;t find that pact.</p>
+        <Link href="/" className="text-sm font-medium text-muted underline">
           Back home
         </Link>
       </div>
@@ -43,45 +43,46 @@ async function Recap({ params }: Pick<PageProps<"/recap/[pact]">, "params">) {
   const supported = state.waivedCount;
 
   return (
-    <div className="flex flex-col gap-4 pt-4">
+    <div className="flex flex-col gap-5 pt-2">
       <div>
-        <p className="text-sm text-stone-500">Group savings recap</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">
+        <p className="eyebrow text-[11px] text-crimson">Group savings recap</p>
+        <h1 className="display mt-2 text-[32px] text-ink">
           {completed} of {members.length} finished together
         </h1>
-        <p className="mt-1 text-sm text-stone-600">
+        <p className="mt-2 text-sm text-muted">
           {formatDate(state.startTs)} → {formatDate(state.termEnd)}
         </p>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
         {[
-          { label: "Saved together", value: formatUsdc(totalSaved) },
+          { label: "Deposited together", value: formatUsdc(totalSaved) },
           { label: "Interest earned", value: formatUsdc(interest, { precise: true }) },
           { label: "Group bonus", value: formatUsdc(bonus, { precise: true }) },
           { label: "Longest held", value: `${Math.floor(longestHeld / 86_400)} days` },
         ].map((item) => (
-          <div key={item.label} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200/70">
-            <div className="text-xs font-medium uppercase tracking-wide text-stone-500">{item.label}</div>
-            <div className="mt-1 text-xl font-semibold tabular-nums">{item.value}</div>
+          <div key={item.label} className="rounded-xl border border-hairline bg-white p-4">
+            <div className="eyebrow text-[10px] text-muted">{item.label}</div>
+            <div className="figure mt-2 text-[24px] text-ink">{item.value}</div>
           </div>
         ))}
       </div>
 
       {supported > 0 ? (
-        <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
+        <p className="rounded-xl border border-hairline bg-white px-4 py-3 text-sm text-body">
+          <span aria-hidden className="mr-2 inline-block h-2 w-2 align-middle bg-crimson" />
           {supported} {supported === 1 ? "member was" : "members were"} supported by the group.
         </p>
       ) : null}
 
-      <p className="text-sm leading-relaxed text-stone-600">
+      <p className="text-sm leading-relaxed text-body-soft">
         Everyone kept every dollar they put in. Members who left early gave up only their interest, and the
         people who stayed split it.
       </p>
 
       <Link
         href="/new"
-        className="inline-flex w-full items-center justify-center rounded-2xl bg-emerald-600 px-5 py-4 text-base font-semibold text-white hover:bg-emerald-700"
+        className="inline-flex w-full items-center justify-center rounded-xl bg-crimson px-5 py-4 text-base font-semibold text-white transition-colors hover:bg-crimson/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crimson"
       >
         Start your own pact
       </Link>
