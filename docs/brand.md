@@ -101,3 +101,7 @@ number ticker's interpolation.
 
 `apps/web/scripts/shot.mjs` screenshots a route at 390×844 and 1280×800 into `.tmp/shots/`.
 `/design` renders every primitive in light and dark so the tokens can be eyeballed in one place.
+
+The recap OG card embeds Oswald 400/700 from `apps/web/public/brand/oswald-*.woff` (SIL Open Font
+License, see `OFL-Oswald.txt` beside it) because Satori does not resolve `next/font`. If those files
+are missing the card still renders, in the system sans face.

@@ -5,6 +5,7 @@ import { PageHero } from "@/components/page-hero";
 import { AccountStateFixtures } from "./account-fixtures";
 import { DashboardFixtures } from "./dashboard-fixtures";
 import { WaiverFixtures } from "./waiver-fixtures";
+import { RecapFixtures } from "./recap-fixtures";
 import { SolDripFixtures } from "./drip-fixtures";
 
 export const metadata: Metadata = {
@@ -275,6 +276,10 @@ export default function DesignPage() {
 
       <Block title="Hardship and waiver" hint="request · vote · pending / passed / expired">
         <WaiverFixtures />
+      </Block>
+
+      <Block title="Recap" hint="finished together · the numbers · start your own pact">
+        <RecapFixtures />
       </Block>
 
       <Block title="Account gating" hint="email adds money · wallet signs">
