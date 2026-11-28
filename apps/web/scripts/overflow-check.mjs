@@ -13,15 +13,16 @@ const out = await page.evaluate(() => {
     el.setAttribute("style", prev);
     return Math.round(w);
   };
-  const active = [...document.querySelectorAll("section.p-8")].find((s) => s.textContent.includes("Your depositActive"));
-  const grid = active.parentElement.parentElement;
-  const open = grid.children[1].querySelector("section.p-8");
+  const card = [...document.querySelectorAll("section")].find((s) => s.textContent.includes("asked the group for help"));
+  if (!card) return ["no card"];
+  logs.push(`card ${card.tagName}.${card.className.slice(0, 40)} min=${measure(card)}`);
   const walk = (el, depth) => {
-    logs.push(`${" ".repeat(depth)}${el.tagName}.${String(el.className).slice(0, 40)} min=${measure(el)}`);
-    if (depth < 6) for (const child of [...el.children]) walk(child, depth + 1);
+    const m = measure(el);
+    logs.push(`${" ".repeat(depth)}${el.tagName}.${String(el.className).slice(0, 34)} min=${m}`);
+    if (depth < 4) for (const child of [...el.children]) walk(child, depth + 1);
   };
-  walk(open, 0);
-  return logs.slice(0, 26);
+  for (const child of [...card.children]) walk(child, 1);
+  return logs.slice(0, 24);
 });
 console.log(out.join("\n"));
 await browser.close();

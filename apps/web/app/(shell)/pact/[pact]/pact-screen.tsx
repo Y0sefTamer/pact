@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { Address, TransactionSigner } from "@solana/kit";
+import { findWaiverPda } from "@pact/client";
 import { usePollar } from "@pollar/react";
 import { useWallet } from "@/lib/solana/wallet";
 import { usePact } from "@/lib/pact/use-pact";
@@ -20,17 +21,18 @@ import {
 } from "@/lib/pact/actions";
 import { humanizeError } from "@/lib/pact/errors";
 import { formatDate, formatUsdc } from "@/lib/pact/format";
-import { WAIVER_REASONS, reasonLabel } from "@/lib/pact/reasons";
+import { reasonLabel } from "@/lib/pact/reasons";
 import { templateById } from "@/lib/pact/templates";
 import { memberPdaFor, type Rpc } from "@/lib/pact/read";
 import { RulesCard } from "@/components/rules-card";
 import { FundSteps, PactHero, type InviteMember } from "@/components/pact-parts";
 import { MembersList, PactBalanceCard } from "@/components/pact-dashboard";
 import { LeaveEarlyConfirm } from "@/components/leave-early";
+import { WaiverRequestForm, WaiverStatusCard, WaiverVoterCard, waiverName, type WaiverState } from "@/components/waiver";
 import { WalletGate } from "@/components/account";
 import { SolDripCard } from "@/components/sol-drip";
 import { PactWall } from "@/components/pact-wall";
-import { Button, Card, Empty, Eyebrow, ProgressBar, SectionTitle, Stat, TxState, type TxStatus } from "@/components/ui";
+import { Button, Card, Empty, Eyebrow, SectionTitle, Stat, TxState, type TxStatus } from "@/components/ui";
 
 const OPEN = 0;
 const ACTIVE = 1;
@@ -58,8 +60,10 @@ export function PactScreen({ address }: { address: string }) {
       await action();
       setStatus({ kind: "success", message: success });
       await refresh();
+      return true;
     } catch (cause) {
       setStatus({ kind: "error", message: humanizeError(cause) });
+      return false;
     } finally {
       setBusy(null);
     }
@@ -197,6 +201,7 @@ export function PactScreen({ address }: { address: string }) {
                 busy={busy}
                 ctx={ctx}
                 run={run}
+                names={names}
                 members={memberRows}
                 joinWindowOpen={joinWindowOpen}
                 onNudge={wallet ? (key) => void nudge(key) : undefined}
@@ -276,7 +281,7 @@ export function PactScreen({ address }: { address: string }) {
   );
 }
 
-type Run = (label: string, pending: string, action: () => Promise<unknown>, success: string) => Promise<void>;
+type Run = (label: string, pending: string, action: () => Promise<unknown>, success: string) => Promise<boolean>;
 type Ctx = { rpc: Rpc; signer: TransactionSigner } | null;
 
 function FundCard({
@@ -446,6 +451,7 @@ function Dashboard({
   busy,
   ctx,
   run,
+  names,
   members,
   joinWindowOpen,
   onNudge,
@@ -459,6 +465,8 @@ function Dashboard({
   busy: string | null;
   ctx: Ctx;
   run: Run;
+  /** Wallet address -> display name from the pact's member profiles. */
+  names: Record<string, string>;
   members: (InviteMember & { name?: string | null })[];
   joinWindowOpen: boolean;
   onNudge?: (key: string) => void;
@@ -468,7 +476,9 @@ function Dashboard({
   const [confirmExit, setConfirmExit] = useState(false);
   const [confirmOpenExit, setConfirmOpenExit] = useState(false);
   const [showHardship, setShowHardship] = useState(false);
-  const [reason, setReason] = useState(0);
+  const [reason, setReason] = useState<number | null>(null);
+  const [note, setNote] = useState("");
+  const [noteStatus, setNoteStatus] = useState<TxStatus>(null);
   const [dismissed, setDismissed] = useState<string[]>([]);
 
   const keepIfStay = myMember.bonus + myMember.completionShare;
@@ -476,6 +486,41 @@ function Dashboard({
     (waiver) => !waiver.executed && !waiver.expired && waiver.owner !== wallet && !dismissed.includes(waiver.address),
   );
   const myWaiver = waivers.find((waiver) => waiver.owner === wallet);
+  const myWaiverState: WaiverState = myWaiver?.executed ? "passed" : myWaiver?.expired ? "expired" : "pending";
+
+  /**
+   * The ask goes on-chain; the private note is a best-effort off-chain write for
+   * members only. A failed note never undoes the request.
+   */
+  async function askGroup() {
+    if (!ctx || reason === null) return;
+    const asked = await run(
+      "waiver",
+      "Asking the group…",
+      () => requestWaiver(ctx, pact.address, reason),
+      "Your ask is with the group.",
+    );
+    if (!asked) return;
+
+    const text = note.trim();
+    if (!text) return;
+    setNoteStatus({ kind: "pending", message: "Saving your private note…" });
+    try {
+      const member = await memberPdaFor(pact.address, wallet as Address);
+      const [waiver] = await findWaiverPda({ member });
+      const response = await fetch(`/api/pacts/${pact.address}/waiver-notes`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ from: wallet, waiver, text }),
+      });
+      const json = (await response.json()) as { ok?: boolean; error?: string };
+      if (!response.ok || !json.ok) throw new Error(json.error ?? "Could not save the note");
+      setNoteStatus({ kind: "success", message: "Your private note is saved for members." });
+      setNote("");
+    } catch {
+      setNoteStatus({ kind: "error", message: "Your ask is in. The note didn't save — you can try again." });
+    }
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -515,10 +560,17 @@ function Dashboard({
       {pact.status === ACTIVE ? (
         <>
           {openWaivers.map((waiver) => (
-            <WaiverCard
+            <WaiverVoterCard
               key={waiver.address}
-              waiver={waiver}
-              busy={busy}
+              name={waiverName(names[waiver.owner], waiver.owner)}
+              reason={reasonLabel(waiver.reason)}
+              interest={waiver.requesterInterest}
+              costToViewer={waiver.costToViewer}
+              quorumPercent={waiver.quorumPercent}
+              progressPercent={waiver.progressPercent}
+              votedByViewer={waiver.votedByViewer}
+              expiresAt={waiver.expiresAt}
+              busy={busy === "vote"}
               onSupport={() =>
                 ctx &&
                 run(
@@ -532,6 +584,18 @@ function Dashboard({
             />
           ))}
 
+          {myWaiver ? (
+            <WaiverStatusCard
+              state={myWaiverState}
+              reason={reasonLabel(myWaiver.reason)}
+              quorumPercent={myWaiver.quorumPercent}
+              progressPercent={myWaiver.progressPercent}
+              interest={myWaiver.requesterInterest}
+              expiresAt={myWaiver.expiresAt}
+            />
+          ) : null}
+          <TxState status={noteStatus} />
+
           <Card>
             <SectionTitle>Your options</SectionTitle>
             {!confirmExit ? (
@@ -539,15 +603,11 @@ function Dashboard({
                 <Button variant="danger" onClick={() => setConfirmExit(true)} disabled={busy !== null}>
                   Leave this pact
                 </Button>
-                {myWaiver ? (
-                  <p className="text-xs text-muted">
-                    You asked for hardship relief ({reasonLabel(myWaiver.reason)}). Waiting on the group&apos;s vote.
-                  </p>
-                ) : (
+                {!myWaiver ? (
                   <Button variant="ghost" size="sm" onClick={() => setShowHardship((open) => !open)} disabled={busy !== null}>
                     I&apos;m going through something — ask the group
                   </Button>
-                )}
+                ) : null}
               </div>
             ) : (
               <LeaveEarlyConfirm
@@ -569,41 +629,15 @@ function Dashboard({
             )}
 
             {showHardship && !myWaiver ? (
-              <div className="mt-3 rounded-xl border border-hairline bg-alabaster p-4">
-                <label htmlFor="reason" className="text-sm font-semibold text-ink">
-                  What&apos;s going on?
-                </label>
-                <select
-                  id="reason"
-                  value={reason}
-                  onChange={(event) => setReason(Number(event.target.value))}
-                  className="mt-2 w-full rounded-xl border border-hairline bg-white px-3 py-2 text-sm text-ink focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crimson"
-                >
-                  {WAIVER_REASONS.map((label, index) => (
-                    <option key={label} value={index}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-                <p className="mt-2 text-xs leading-relaxed text-muted">
-                  The group votes. If enough support you, you leave with your interest and the others share the cost.
-                </p>
-                <Button
-                  size="sm"
-                  className="mt-3"
-                  loading={busy === "waiver"}
-                  onClick={() =>
-                    ctx &&
-                    run(
-                      "waiver",
-                      "Asking the group…",
-                      () => requestWaiver(ctx, pact.address, reason),
-                      "Your request is with the group.",
-                    )
-                  }
-                >
-                  Ask the group
-                </Button>
+              <div className="mt-4">
+                <WaiverRequestForm
+                  reason={reason}
+                  onReason={setReason}
+                  note={note}
+                  onNote={setNote}
+                  busy={busy === "waiver"}
+                  onSubmit={() => void askGroup()}
+                />
               </div>
             ) : null}
           </Card>
@@ -685,56 +719,5 @@ function Dashboard({
         </Card>
       ) : null}
     </div>
-  );
-}
-
-function WaiverCard({
-  waiver,
-  busy,
-  onSupport,
-  onNotNow,
-}: {
-  waiver: NonNullable<ReturnType<typeof usePact>["snapshot"]>["waivers"][number];
-  busy: string | null;
-  onSupport: () => void;
-  onNotNow: () => void;
-}) {
-  return (
-    <Card tone="dark">
-      <SectionTitle tone="dark" hint={`${waiver.quorumPercent}% needed`}>
-        Hardship request
-      </SectionTitle>
-      <p className="text-sm leading-relaxed text-body-invert">
-        A member asked to leave for <strong className="text-white">{reasonLabel(waiver.reason)}</strong>. They put in{" "}
-        {formatUsdc(waiver.requesterPrincipal)} and would keep{" "}
-        <strong className="text-white">{formatUsdc(waiver.requesterInterest, { precise: true })}</strong> of interest.
-      </p>
-      <div className="mt-3 rounded-xl border border-charcoal bg-charcoal p-3 text-sm leading-relaxed text-body-invert">
-        Supporting costs you about{" "}
-        <strong className="text-white">{formatUsdc(waiver.costToViewer, { precise: true })}</strong> of your group
-        bonus. Every stayer shares that cost.
-      </div>
-      <div className="mt-4">
-        <ProgressBar percent={waiver.progressPercent} tone="dark" label="Support so far" />
-        <p className="mt-2 text-xs text-muted-quiet">
-          {waiver.quorumPercent}% needed, {waiver.progressPercent}% so far
-        </p>
-      </div>
-      <div className="mt-4 flex gap-2">
-        <Button
-          size="sm"
-          variant="support"
-          loading={busy === "vote"}
-          onClick={onSupport}
-          className="flex-1"
-          disabled={busy !== null || waiver.votedByViewer}
-        >
-          {waiver.votedByViewer ? "You supported" : "Support"}
-        </Button>
-        <Button size="sm" variant="ghost-dark" onClick={onNotNow} disabled={busy !== null}>
-          Not now
-        </Button>
-      </div>
-    </Card>
   );
 }

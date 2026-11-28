@@ -4,6 +4,7 @@ import { FundSteps, MemberRow, PactHero } from "@/components/pact-parts";
 import { PageHero } from "@/components/page-hero";
 import { AccountStateFixtures } from "./account-fixtures";
 import { DashboardFixtures } from "./dashboard-fixtures";
+import { WaiverFixtures } from "./waiver-fixtures";
 import { SolDripFixtures } from "./drip-fixtures";
 
 export const metadata: Metadata = {
@@ -270,6 +271,10 @@ export default function DesignPage() {
 
       <Block title="Active pact dashboard" hint="dark money card · members · wall · leave early">
         <DashboardFixtures />
+      </Block>
+
+      <Block title="Hardship and waiver" hint="request · vote · pending / passed / expired">
+        <WaiverFixtures />
       </Block>
 
       <Block title="Account gating" hint="email adds money · wallet signs">
