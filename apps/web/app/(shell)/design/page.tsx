@@ -44,7 +44,7 @@ function Block({ title, children, hint }: { title: string; hint?: string; childr
   return (
     <section className="mt-16 border-t border-hairline pt-8">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <Eyebrow className="text-crimson">{title}</Eyebrow>
+        <Eyebrow tone="brand">{title}</Eyebrow>
         {hint ? <span className="text-xs text-muted">{hint}</span> : null}
       </div>
       <div className="mt-8">{children}</div>
@@ -57,7 +57,7 @@ export default function DesignPage() {
     <div className={SHOWCASE}>
       {/* Focus: the type, at the size money is set in. */}
       <header className="pt-6">
-        <Eyebrow className="text-crimson">Brand pass · live reference</Eyebrow>
+        <Eyebrow tone="brand">Brand pass · live reference</Eyebrow>
         <h1 className="display mt-5 text-[46px] text-ink sm:text-[72px]">One focus per screen.</h1>
         <p className="mt-6 max-w-[46ch] text-base leading-relaxed text-body-soft">
           Every primitive in the Pact UI kit, in light and dark. Spec and contrast notes live in{" "}

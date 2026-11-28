@@ -10,39 +10,96 @@
 // - status is never colour-only: every badge and transaction state carries words.
 
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import Link from "next/link";
 
 type Surface = "light" | "dark";
 
 // ---------------------------------------------------------------------------
 // Buttons
 
+/** primary = money action. secondary = quiet. support = affirmative vote. */
+type ButtonVariant =
+  | "primary"
+  | "secondary"
+  | "secondary-dark"
+  | "support"
+  | "support-dark"
+  | "ghost"
+  | "ghost-dark"
+  | "danger"
+  | "inverse";
+
+/**
+ * md is the full-width phone CTA; bar is the compact header CTA; lg is the
+ * marketing CTA; sm is the inline quiet action.
+ */
+type ButtonSize = "md" | "sm" | "lg" | "bar";
+
+const BUTTON_SIZES: Record<ButtonSize, string> = {
+  md: "w-full px-5 py-4 text-base",
+  sm: "px-4 py-2 text-sm",
+  lg: "w-auto min-h-14 px-8 text-lg font-bold",
+  bar: "min-h-11 px-5 text-base",
+};
+
+const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
+  primary: "bg-crimson text-white hover:bg-crimson/90",
+  secondary: "border border-hairline bg-white text-ink hover:border-muted-quiet hover:bg-alabaster",
+  "secondary-dark": "border border-body bg-transparent text-white hover:border-muted-quiet",
+  // #16A34A carries white at only 3.3:1, so the affirmative button is emerald
+  // with obsidian text (5.7:1) instead of a second white-on-colour button.
+  support: "bg-yield text-ink hover:bg-yield-bright",
+  "support-dark": "bg-yield-bright text-ink hover:bg-yield",
+  ghost: "text-body-soft hover:bg-alabaster",
+  "ghost-dark": "text-body-invert hover:bg-charcoal hover:text-white",
+  danger: "border border-alert-line bg-alert-tint text-crimson hover:bg-white",
+  inverse: "bg-ink text-white hover:bg-charcoal",
+};
+
+function buttonClass(variant: ButtonVariant, size: ButtonSize, className: string) {
+  return [
+    "inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-colors",
+    "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crimson",
+    "disabled:cursor-not-allowed disabled:opacity-40",
+    BUTTON_SIZES[size],
+    BUTTON_VARIANTS[variant],
+    className,
+  ].join(" ");
+}
+
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  /** primary = money action. secondary = quiet. support = affirmative vote. */
-  variant?: "primary" | "secondary" | "support" | "ghost" | "ghost-dark" | "danger";
-  size?: "md" | "sm";
+  variant?: ButtonVariant;
+  size?: ButtonSize;
   loading?: boolean;
 };
 
 export function Button({ variant = "primary", size = "md", loading, className = "", children, ...rest }: ButtonProps) {
-  const base =
-    "inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crimson disabled:cursor-not-allowed disabled:opacity-40";
-  const sizes = size === "sm" ? "px-4 py-2 text-sm" : "w-full px-5 py-4 text-base";
-  const variants = {
-    primary: "bg-crimson text-white hover:bg-crimson/90",
-    secondary: "border border-hairline bg-white text-ink hover:border-muted-quiet hover:bg-alabaster",
-    // #16A34A carries white at only 3.3:1, so the affirmative button is emerald
-    // with obsidian text (5.7:1) instead of a second white-on-colour button.
-    support: "bg-yield text-ink hover:bg-yield-bright",
-    ghost: "text-body-soft hover:bg-alabaster",
-    "ghost-dark": "text-body-invert hover:bg-charcoal hover:text-white",
-    danger: "border border-alert-line bg-alert-tint text-crimson hover:bg-white",
-  } as const;
-
   return (
-    <button className={`${base} ${sizes} ${variants[variant]} ${className}`} disabled={loading || rest.disabled} {...rest}>
+    <button className={buttonClass(variant, size, className)} disabled={loading || rest.disabled} {...rest}>
       {loading ? <Spinner /> : null}
       {children}
     </button>
+  );
+}
+
+/** The same button, as a link. Never nest a <button> inside an <a>. */
+export function ButtonLink({
+  href,
+  variant = "primary",
+  size = "md",
+  className = "",
+  children,
+}: {
+  href: string;
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Link href={href} className={buttonClass(variant, size, className)}>
+      {children}
+    </Link>
   );
 }
 
@@ -64,10 +121,12 @@ export function Eyebrow({
   className = "",
 }: {
   children: ReactNode;
-  tone?: Surface;
+  /** brand = crimson, for section labels on light grounds only. */
+  tone?: Surface | "brand";
   className?: string;
 }) {
-  return <p className={`eyebrow ${tone === "dark" ? "text-muted-quiet" : "text-muted"} ${className}`}>{children}</p>;
+  const colour = tone === "dark" ? "text-muted-quiet" : tone === "brand" ? "text-crimson" : "text-muted";
+  return <p className={`eyebrow ${colour} ${className}`}>{children}</p>;
 }
 
 const MONEY_SIZES = {
@@ -102,16 +161,22 @@ export function Card({
   children,
   className = "",
   tone = "light",
+  pad = "md",
 }: {
   children: ReactNode;
   className?: string;
-  tone?: Surface;
+  /** quiet = alabaster card on white. raised = charcoal card on obsidian. */
+  tone?: Surface | "quiet" | "raised";
+  pad?: "md" | "lg" | "xl";
 }) {
   const tones = {
     light: "border-hairline bg-white text-body",
+    quiet: "border-hairline bg-alabaster text-body",
     dark: "border-charcoal bg-ink text-body-invert",
+    raised: "border-charcoal bg-charcoal text-body-invert",
   } as const;
-  return <section className={`rounded-2xl border p-5 ${tones[tone]} ${className}`}>{children}</section>;
+  const pads = { md: "p-5", lg: "p-8", xl: "p-10" } as const;
+  return <section className={`rounded-2xl border ${pads[pad]} ${tones[tone]} ${className}`}>{children}</section>;
 }
 
 export function SectionTitle({
@@ -255,22 +320,27 @@ export function TxState({ status, on = "light" }: { status: TxStatus; on?: Surfa
 /**
  * Horizontal bar. `split` is the interest motif: 70% crimson for your share,
  * 30% obsidian for the reserve that funds the group bonus.
+ * Pick `tone` by the track you need to sit on: dark tracks are charcoal, light
+ * tracks are obsidian.
  */
 export function ProgressBar({
   percent,
   label,
   tone = "light",
   split = false,
+  thickness = "thin",
   className = "",
 }: {
   percent: number;
   label?: string;
   tone?: Surface;
   split?: boolean;
+  thickness?: "thin" | "thick";
   className?: string;
 }) {
   const value = Math.max(0, Math.min(100, Math.round(percent)));
   const track = tone === "dark" ? "bg-charcoal" : "bg-ink";
+  const height = thickness === "thick" ? "h-4" : "h-2";
   return (
     <div
       role="progressbar"
@@ -278,7 +348,7 @@ export function ProgressBar({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-label={label}
-      className={`flex h-2 w-full overflow-hidden rounded-none ${track} ${className}`}
+      className={`flex ${height} w-full overflow-hidden rounded-none ${track} ${className}`}
     >
       {split ? (
         <>
