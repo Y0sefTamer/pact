@@ -72,7 +72,13 @@ export function SectionTitle({
 }) {
   return (
     <div className="mb-3 flex items-baseline justify-between gap-3">
-      <h2 className={`eyebrow ${tone === "dark" ? "text-white" : "text-muted"}`}>{children}</h2>
+      <h2
+        className={`font-display text-[15px] font-bold uppercase leading-[1.1] tracking-[-0.01em] ${
+          tone === "dark" ? "text-white" : "text-ink"
+        }`}
+      >
+        {children}
+      </h2>
       {hint ? <span className={`text-xs ${tone === "dark" ? "text-muted-quiet" : "text-muted"}`}>{hint}</span> : null}
     </div>
   );
