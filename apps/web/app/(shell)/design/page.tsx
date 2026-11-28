@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Button, Card, Empty, Eyebrow, Money, ProgressBar, SectionTitle, Stat, StatusBadge, TxState } from "@/components/ui";
+import { FundSteps, MemberRow, PactHero } from "@/components/pact-parts";
 
 export const metadata: Metadata = {
   title: "Design system — Pact",
@@ -260,6 +261,57 @@ export default function DesignPage() {
               <TxState on="dark" status={{ kind: "error", message: "The vote window closed. Nothing was sent." }} />
             </div>
           </Panel>
+        </div>
+      </Block>
+
+      <Block title="Invite and fund" hint="the pact screen: dark hero, members, money steps">
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div className="flex flex-col gap-6">
+            <PactHero
+              emoji="🏝️"
+              name="Group Trip"
+              each={50_000_000n}
+              memberCount={2}
+              maxMembers={8}
+              startTs={1_800_000_000}
+              termEnd={1_802_592_000}
+              status="open"
+              fundedCount={1}
+              minMembers={2}
+            />
+            <Card pad="lg">
+              <SectionTitle hint="3 in">Who&apos;s in</SectionTitle>
+              <ul className="divide-y divide-hairline">
+                <MemberRow index={1} member={{ key: "a", you: true, status: 1 }} />
+                <MemberRow
+                  index={2}
+                  member={{ key: "b", you: false, status: 0 }}
+                  action={<span className="eyebrow text-[10px] text-muted">Nudge</span>}
+                />
+                <MemberRow index={3} member={{ key: "c", you: false, status: 2 }} />
+              </ul>
+            </Card>
+          </div>
+          <div className="flex flex-col gap-6">
+            <Card pad="lg">
+              <Eyebrow>Fund flow · transfer</Eyebrow>
+              <div className="mt-4">
+                <FundSteps current={1} />
+              </div>
+              <p className="mt-4 text-sm leading-relaxed text-body-soft">
+                Step 1 while the money is on its way into the member&apos;s deposit address.
+              </p>
+            </Card>
+            <Card pad="lg">
+              <Eyebrow>Fund flow · confirm</Eyebrow>
+              <div className="mt-4">
+                <FundSteps current={2} />
+              </div>
+              <p className="mt-4 text-sm leading-relaxed text-body-soft">
+                Step 2 after the transfer is sent, while the pact is being reconciled.
+              </p>
+            </Card>
+          </div>
         </div>
       </Block>
 

@@ -6,7 +6,7 @@ import type { Address, TransactionSigner } from "@solana/kit";
 import { usePollar } from "@pollar/react";
 import { useWallet } from "@/lib/solana/wallet";
 import { usePact } from "@/lib/pact/use-pact";
-import { useHydrated, useNow } from "@/lib/use-clock";
+import { useHydrated } from "@/lib/use-clock";
 import {
   claimMatured,
   depositToInbox,
@@ -18,14 +18,14 @@ import {
   voteWaiver,
 } from "@/lib/pact/actions";
 import { humanizeError } from "@/lib/pact/errors";
-import { formatDate, formatUsdc, percent, plural } from "@/lib/pact/format";
+import { formatDate, formatUsdc, percent } from "@/lib/pact/format";
 import { WAIVER_REASONS, reasonLabel } from "@/lib/pact/reasons";
 import { templateById } from "@/lib/pact/templates";
 import { memberPdaFor, type Rpc } from "@/lib/pact/read";
 import { RulesCard } from "@/components/rules-card";
+import { FundSteps, MemberRow, PactHero } from "@/components/pact-parts";
 import { PactWall } from "@/components/pact-wall";
-import { Countdown } from "@/components/countdown";
-import { Button, Card, Empty, ProgressBar, SectionTitle, Stat, StatusBadge, TxState, type TxStatus } from "@/components/ui";
+import { Button, Card, Empty, Eyebrow, ProgressBar, SectionTitle, Stat, TxState, type TxStatus } from "@/components/ui";
 
 const OPEN = 0;
 const ACTIVE = 1;
@@ -41,7 +41,6 @@ export function PactScreen({ address }: { address: string }) {
   const { rpc, snapshot, loading, error, refresh } = usePact(address, wallet);
   const [status, setStatus] = useState<TxStatus>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const now = useNow();
 
   async function run(label: string, pending: string, action: () => Promise<unknown>, success: string) {
     setBusy(label);
@@ -81,63 +80,36 @@ export function PactScreen({ address }: { address: string }) {
   const { pact, myMember, waivers } = snapshot;
   const template = templateById(pact.template);
   const ctx = signer ? { rpc, signer } : null;
-  const secondsToStart = pact.startTs - (now ?? pact.startTs);
-  const phase = pact.status === MATURED ? "Matured" : pact.status === ACTIVE ? "Running" : secondsToStart > 0 ? "Joining" : "Starting";
-  const startProgress = pact.minMembers > 0 ? Math.round((pact.fundedCount / pact.minMembers) * 100) : 0;
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="display text-[26px] text-ink">
-            {template.emoji} {template.name}
-          </h1>
-          <p className="mt-2 text-sm text-body-soft">
-            {formatUsdc(pact.minDeposit)} each · {plural(pact.memberCount, "member")} of {pact.maxMembers}
-          </p>
-        </div>
-        <StatusBadge>{phase}</StatusBadge>
-      </div>
-
-      {pact.status === OPEN ? (
-        <Card>
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="text-sm text-body-soft">Starts in</span>
-            <Countdown to={pact.startTs} className="figure text-2xl text-ink" />
-          </div>
-          <div className="mt-4">
-            <ProgressBar percent={startProgress} label="Deposits in" />
-            <div className="mt-2 flex items-baseline justify-between gap-3 text-xs">
-              <span className="text-muted">Deposits in</span>
-              <span className="font-semibold text-ink">
-                {pact.fundedCount}/{pact.minMembers} needed to start
-              </span>
-            </div>
-          </div>
-        </Card>
-      ) : (
-        <Card>
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="text-sm text-body-soft">{pact.status === MATURED ? "Finished" : "Ends in"}</span>
-            {pact.status === MATURED ? (
-              <span className="figure text-2xl text-ink">{formatDate(pact.termEnd)}</span>
-            ) : (
-              <Countdown to={pact.termEnd} className="figure text-2xl text-ink" />
-            )}
-          </div>
-        </Card>
-      )}
+      <PactHero
+        emoji={template.emoji}
+        name={template.name}
+        each={pact.minDeposit}
+        memberCount={pact.memberCount}
+        maxMembers={pact.maxMembers}
+        startTs={pact.startTs}
+        termEnd={pact.termEnd}
+        status={pact.status === MATURED ? "matured" : pact.status === ACTIVE ? "active" : "open"}
+        fundedCount={pact.fundedCount}
+        minMembers={pact.minMembers}
+      />
 
       {!wallet ? (
-        <p className="rounded-xl border border-hairline bg-white px-4 py-3 text-sm font-medium text-body">
-          Sign in to join, add money, or vote.
-        </p>
+        <Card pad="lg">
+          <p className="text-sm font-semibold text-ink">Sign in to join this pact</p>
+          <p className="mt-1 text-sm leading-relaxed text-body-soft">
+            Use the account bar at the top. Joining, leaving early and group votes are signed by a wallet.
+          </p>
+        </Card>
       ) : null}
 
       {wallet && !myMember && pact.status === OPEN ? (
-        <Card>
-          <SectionTitle hint={`${pact.fundedCount}/${pact.maxMembers} in`}>Join this pact</SectionTitle>
-          <p className="text-sm leading-relaxed text-body-soft">
+        <Card pad="lg">
+          <Eyebrow tone="brand">Join</Eyebrow>
+          <h2 className="display mt-2 text-[26px] text-ink">Join this pact</h2>
+          <p className="mt-2 text-sm leading-relaxed text-body-soft">
             You&apos;ll deposit {formatUsdc(pact.minDeposit)}. You can add the money right after joining.
           </p>
           <div className="mt-4">
@@ -190,6 +162,8 @@ export function PactScreen({ address }: { address: string }) {
       {myMember && myMember.status === WAIVED ? <Empty>The group let you out with your interest. Take care.</Empty> : null}
       {myMember && myMember.status === CLAIMED ? <Empty>All settled — your payout is in your wallet.</Empty> : null}
 
+      <TxState status={status} />
+
       <MembersCard pact={pact.address} members={snapshot.members} viewer={wallet} open={pact.status === OPEN} />
 
       <Card>
@@ -227,11 +201,15 @@ export function PactScreen({ address }: { address: string }) {
         completionBps={pact.completionBps}
       />
 
-      <TxState status={status} />
-
-      <p className="text-center text-xs text-muted-quiet">
-        Pact {address.slice(0, 4)}…{address.slice(-4)} · devnet
-      </p>
+      {/* Addresses stay out of the main UI (brand rule): one collapsed drawer. */}
+      <details className="text-center">
+        <summary className="cursor-pointer list-none text-xs font-medium text-muted underline-offset-2 hover:underline">
+          Details
+        </summary>
+        <p className="mt-2 text-xs tabular-nums text-muted">
+          Pact {address} · devnet
+        </p>
+      </details>
     </div>
   );
 }
@@ -261,6 +239,8 @@ function FundCard({
   setStatus: (status: TxStatus) => void;
 }) {
   const [note, setNote] = useState<string | null>(null);
+  // Presentation-only: the transfer is sent, so the confirm step is next.
+  const [stage, setStage] = useState<1 | 2 | 3>(1);
   const hydrated = useHydrated();
   const pollarEnabled = Boolean(process.env.NEXT_PUBLIC_POLLAR_PUBLISHABLE_KEY);
 
@@ -290,6 +270,7 @@ function FundCard({
       () => depositToInbox(ctx, pact, wallet as Address, mint, due),
       "Your deposit is in. You're counted as funded.",
     );
+    setStage(3);
     await refresh();
   }
 
@@ -301,18 +282,20 @@ function FundCard({
       () => reconcileDeposit(ctx, pact, wallet as Address, mint),
       "Deposit confirmed.",
     );
+    setStage(3);
     await refresh();
   }
 
   return (
-    <Card>
-      <SectionTitle hint="needed to count you in">Deposit {formatUsdc(due)}</SectionTitle>
-      <p className="text-sm leading-relaxed text-body-soft">
+    <Card pad="lg">
+      <FundSteps current={stage} />
+      <h2 className="display mt-5 text-[26px] text-ink">Deposit {formatUsdc(due)}</h2>
+      <p className="mt-2 text-sm leading-relaxed text-body-soft">
         Your money sits in a group safe that only the pact can move. You keep it even if you leave.
       </p>
       <div className="mt-4 flex flex-col gap-2">
         <Button onClick={() => void addMoney()} loading={busy === "fund"} disabled={!ctx || busy !== null}>
-          Deposit {formatUsdc(due)}
+          {busy === "fund" ? "Confirming…" : `Deposit ${formatUsdc(due)}`}
         </Button>
         <Button variant="secondary" onClick={() => void faucet()} disabled={busy !== null}>
           Get test USDC
@@ -328,7 +311,17 @@ function FundCard({
             I already sent it — confirm deposit
           </Button>
         ) : null}
-        {hydrated && pollarEnabled ? <PollarPay pactAddress={pact} wallet={wallet} amount={due} onSent={refresh} /> : null}
+        {hydrated && pollarEnabled ? (
+          <PollarPay
+            pactAddress={pact}
+            wallet={wallet}
+            amount={due}
+            onSent={async () => {
+              setStage(2);
+              await refresh();
+            }}
+          />
+        ) : null}
       </div>
       {note ? <p className="mt-3 text-xs text-muted">{note}</p> : null}
     </Card>
@@ -372,10 +365,11 @@ function PollarPay({
   return (
     <div className="rounded-xl border border-hairline bg-alabaster p-3">
       <Button variant="secondary" size="sm" onClick={() => void pay()} loading={busy}>
-        Pay with Pollar
+        {busy ? "Confirming…" : "Send with Pollar"}
       </Button>
       <p className="mt-2 text-xs leading-relaxed text-muted">
-        Pollar sends {formatUsdc(amount)} from your Pollar wallet into this pact&apos;s deposit address.
+        Pollar sends {formatUsdc(amount)} from your email wallet into this pact&apos;s deposit address. Nothing else to
+        install.
       </p>
       {message ? <p className="mt-1 text-xs font-medium text-body">{message}</p> : null}
     </div>
@@ -716,20 +710,18 @@ function MembersCard({
       <SectionTitle hint={`${members.length} in`}>Who&apos;s in</SectionTitle>
       <ul className="divide-y divide-hairline">
         {members.map((member, index) => (
-          <li key={member.address} className="flex items-center justify-between gap-3 py-3 text-sm">
-            <span className="font-semibold text-ink">
-              Member {index + 1}
-              {member.owner === viewer ? <span className="font-normal text-muted"> (you)</span> : ""}
-            </span>
-            <span className="flex items-center gap-2 text-xs text-muted">
-              {member.status === 0 ? "hasn't deposited yet" : member.status === 1 ? "deposited" : member.status === 2 ? "left" : member.status === 3 ? "waived" : "paid"}
-              {open && member.status === 0 && member.owner !== viewer ? (
+          <MemberRow
+            key={member.address}
+            index={index + 1}
+            member={{ key: member.address, you: member.owner === viewer, status: member.status }}
+            action={
+              open && member.status === 0 && member.owner !== viewer ? (
                 <Button variant="ghost" size="sm" loading={busy === member.owner} onClick={() => void nudge(member.owner)}>
                   Nudge
                 </Button>
-              ) : null}
-            </span>
-          </li>
+              ) : undefined
+            }
+          />
         ))}
       </ul>
       <TxState status={status} />
