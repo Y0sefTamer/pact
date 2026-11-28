@@ -13,6 +13,7 @@ interface Cheer {
 
 export function PactWall({ pact, from, names }: { pact: string; from: string | null; names: Record<string, string> }) {
   const [cheers, setCheers] = useState<Cheer[]>([]);
+  const [profiles, setProfiles] = useState<Record<string, string>>({});
   const [text, setText] = useState("");
   const [status, setStatus] = useState<Status>(null);
   const [busy, setBusy] = useState(false);
@@ -20,9 +21,19 @@ export function PactWall({ pact, from, names }: { pact: string; from: string | n
   useEffect(() => {
     let alive = true;
     void fetch(`/api/pacts/${pact}`)
-      .then((response) => response.json() as Promise<{ cheers?: Cheer[] }>)
+      .then(
+        (response) =>
+          response.json() as Promise<{
+            cheers?: Cheer[];
+            profiles?: { owner: string; name: string }[];
+          }>,
+      )
       .then((json) => {
-        if (alive && json.cheers) setCheers(json.cheers);
+        if (!alive) return;
+        if (json.cheers) setCheers(json.cheers);
+        if (json.profiles) {
+          setProfiles(Object.fromEntries(json.profiles.map((profile) => [profile.owner, profile.name])));
+        }
       })
       .catch(() => undefined);
     return () => {
@@ -64,7 +75,9 @@ export function PactWall({ pact, from, names }: { pact: string; from: string | n
         <ul className="space-y-2">
           {cheers.slice(-12).map((cheer, index) => (
             <li key={`${cheer.at}-${index}`} className="rounded-2xl bg-stone-50 px-3 py-2 text-sm text-stone-700">
-              <span className="font-medium text-stone-900">{names[cheer.from] ?? shortAddress(cheer.from)}</span>{" "}
+              <span className="font-medium text-stone-900">
+                {names[cheer.from] ?? profiles[cheer.from] ?? shortAddress(cheer.from)}
+              </span>{" "}
               {cheer.text}
             </li>
           ))}
