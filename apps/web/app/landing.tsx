@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ButtonLink, Card, Eyebrow, Money, ProgressBar, StatusBadge } from "@/components/ui";
+import { SiteFooter } from "@/components/site-footer";
 
 // Marketing landing at `/`. Server-rendered: no wallet, no sign-in, no client JS
 // beyond the primitives. Full-width (1200px) — the app screens keep their own
@@ -254,15 +255,7 @@ export function Landing() {
         </div>
       </section>
 
-      {/* Footer ---------------------------------------------------------------- */}
-      <footer className="bg-ink">
-        <div className={`${CONTAINER} flex flex-col items-start justify-between gap-6 py-10 sm:flex-row sm:items-center`}>
-          <span className="display rounded-none bg-crimson px-3.5 py-1.5 text-[20px] text-white">PACT</span>
-          <p className="max-w-[640px] text-sm leading-[1.6] text-muted-quiet">
-            Built on Solana with Pollar. Devnet demo: interest is simulated, and mainnet would use a lending protocol.
-          </p>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

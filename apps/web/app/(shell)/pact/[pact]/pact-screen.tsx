@@ -82,9 +82,8 @@ export function PactScreen({ address }: { address: string }) {
   const ctx = signer ? { rpc, signer } : null;
 
   return (
-    <div className="flex flex-col gap-4">
+    <>
       <PactHero
-        emoji={template.emoji}
         name={template.name}
         each={pact.minDeposit}
         memberCount={pact.memberCount}
@@ -94,123 +93,135 @@ export function PactScreen({ address }: { address: string }) {
         status={pact.status === MATURED ? "matured" : pact.status === ACTIVE ? "active" : "open"}
         fundedCount={pact.fundedCount}
         minMembers={pact.minMembers}
-      />
+        aside={
+          <div className="flex flex-col gap-4">
+            {!wallet ? (
+              <Card pad="lg">
+                <Eyebrow tone="brand">Join</Eyebrow>
+                <h2 className="display mt-2 text-[26px] text-ink">Sign in to join this pact</h2>
+                <p className="mt-2 text-sm leading-relaxed text-body-soft">
+                  Use the account chips above. Joining, leaving early and group votes are signed by a wallet.
+                </p>
+              </Card>
+            ) : null}
 
-      {!wallet ? (
-        <Card pad="lg">
-          <p className="text-sm font-semibold text-ink">Sign in to join this pact</p>
-          <p className="mt-1 text-sm leading-relaxed text-body-soft">
-            Use the account bar at the top. Joining, leaving early and group votes are signed by a wallet.
-          </p>
-        </Card>
-      ) : null}
+            {wallet && !myMember && pact.status === OPEN ? (
+              <Card pad="lg">
+                <Eyebrow tone="brand">Join</Eyebrow>
+                <h2 className="display mt-2 text-[26px] text-ink">Join this pact</h2>
+                <p className="mt-2 text-sm leading-relaxed text-body-soft">
+                  You&apos;ll deposit {formatUsdc(pact.minDeposit)}. You can add the money right after joining.
+                </p>
+                <div className="mt-4">
+                  <Button
+                    onClick={() =>
+                      ctx &&
+                      run(
+                        "join",
+                        "Confirming your spot…",
+                        () => joinPact(ctx, pact.address, pact.mint),
+                        "You're in. Now deposit your money.",
+                      )
+                    }
+                    loading={busy === "join"}
+                    disabled={!ctx || busy !== null}
+                  >
+                    {busy === "join" ? "Confirming…" : `Join for ${formatUsdc(pact.minDeposit)}`}
+                  </Button>
+                </div>
+              </Card>
+            ) : null}
 
-      {wallet && !myMember && pact.status === OPEN ? (
-        <Card pad="lg">
-          <Eyebrow tone="brand">Join</Eyebrow>
-          <h2 className="display mt-2 text-[26px] text-ink">Join this pact</h2>
-          <p className="mt-2 text-sm leading-relaxed text-body-soft">
-            You&apos;ll deposit {formatUsdc(pact.minDeposit)}. You can add the money right after joining.
-          </p>
-          <div className="mt-4">
-            <Button
-              onClick={() =>
-                ctx &&
-                run(
-                  "join",
-                  "Confirming your spot…",
-                  () => joinPact(ctx, pact.address, pact.mint),
-                  "You're in. Now deposit your money.",
-                )
-              }
-              loading={busy === "join"}
-              disabled={!ctx || busy !== null}
-            >
-              Join for {formatUsdc(pact.minDeposit)}
-            </Button>
+            {myMember && myMember.status === JOINED && pact.status === OPEN ? (
+              <FundCard
+                pact={pact.address}
+                mint={pact.mint}
+                wallet={wallet!}
+                due={pact.minDeposit - myMember.principal}
+                busy={busy}
+                ctx={ctx}
+                refresh={refresh}
+                run={run}
+                setStatus={setStatus}
+              />
+            ) : null}
           </div>
-        </Card>
-      ) : null}
-
-      {myMember && myMember.status === JOINED && pact.status === OPEN ? (
-        <FundCard
-          pact={pact.address}
-          mint={pact.mint}
-          wallet={wallet!}
-          due={pact.minDeposit - myMember.principal}
-          busy={busy}
-          ctx={ctx}
-          refresh={refresh}
-          run={run}
-          setStatus={setStatus}
-        />
-      ) : null}
-
-      {myMember && myMember.status === FUNDED ? (
-        <Dashboard
-          pact={pact}
-          myMember={myMember}
-          waivers={waivers}
-          wallet={wallet!}
-          busy={busy}
-          ctx={ctx}
-          run={run}
-        />
-      ) : null}
-
-      {myMember && myMember.status === EXITED ? <Empty>You left this pact. Your money is back in your wallet.</Empty> : null}
-      {myMember && myMember.status === WAIVED ? <Empty>The group let you out with your interest. Take care.</Empty> : null}
-      {myMember && myMember.status === CLAIMED ? <Empty>All settled — your payout is in your wallet.</Empty> : null}
-
-      <TxState status={status} />
-
-      <MembersCard pact={pact.address} members={snapshot.members} viewer={wallet} open={pact.status === OPEN} />
-
-      <Card>
-        <SectionTitle hint="anyone can help">Back the group bonus</SectionTitle>
-        <p className="text-sm leading-relaxed text-body-soft">
-          Anyone can add a little extra to the group bonus. It is paid out when enough people finish.
-        </p>
-        <Button
-          variant="secondary"
-          size="sm"
-          className="mt-3"
-          loading={busy === "backer"}
-          disabled={!ctx || busy !== null}
-          onClick={() =>
-            ctx &&
-            run(
-              "backer",
-              "Sending your top-up…",
-              () => topUpReserve(ctx, pact.address, pact.mint, 5_000_000n),
-              "Thank you — the group bonus just got bigger.",
-            )
-          }
-        >
-          Add $5 to the group bonus
-        </Button>
-      </Card>
-
-      <PactWall pact={address} from={wallet} names={{}} />
-
-      <RulesCard
-        template={pact.template}
-        minDeposit={pact.minDeposit}
-        startTs={pact.startTs}
-        termEnd={pact.termEnd}
-        completionBps={pact.completionBps}
+        }
       />
 
-      {/* Addresses stay out of the main UI (brand rule): one collapsed drawer. */}
-      <details className="text-center">
-        <summary className="cursor-pointer list-none text-xs font-medium text-muted underline-offset-2 hover:underline">
-          Details
-        </summary>
-        <p className="mt-2 text-xs tabular-nums text-muted">
-          Pact {address} · devnet
-        </p>
-      </details>
-    </div>
+      <section className="bg-alabaster">
+        <div className="mx-auto w-full max-w-[1000px] px-6 py-12 sm:px-8 lg:py-16">
+          <div className="flex flex-col gap-6">
+            <TxState status={status} />
+
+            {myMember && myMember.status === FUNDED ? (
+              <Dashboard
+                pact={pact}
+                myMember={myMember}
+                waivers={waivers}
+                wallet={wallet!}
+                busy={busy}
+                ctx={ctx}
+                run={run}
+              />
+            ) : null}
+
+            {myMember && myMember.status === EXITED ? (
+              <Empty>You left this pact. Your money is back in your wallet.</Empty>
+            ) : null}
+            {myMember && myMember.status === WAIVED ? (
+              <Empty>The group let you out with your interest. Take care.</Empty>
+            ) : null}
+            {myMember && myMember.status === CLAIMED ? <Empty>All settled — your payout is in your wallet.</Empty> : null}
+
+            <MembersCard pact={pact.address} members={snapshot.members} viewer={wallet} open={pact.status === OPEN} />
+
+            <Card pad="lg">
+              <SectionTitle hint="anyone can help">Back the group bonus</SectionTitle>
+              <p className="text-sm leading-relaxed text-body-soft">
+                Anyone can add a little extra to the group bonus. It is paid out when enough people finish.
+              </p>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="mt-4 w-auto"
+                loading={busy === "backer"}
+                disabled={!ctx || busy !== null}
+                onClick={() =>
+                  ctx &&
+                  run(
+                    "backer",
+                    "Sending your top-up…",
+                    () => topUpReserve(ctx, pact.address, pact.mint, 5_000_000n),
+                    "Thank you — the group bonus just got bigger.",
+                  )
+                }
+              >
+                Add $5 to the group bonus
+              </Button>
+            </Card>
+
+            <PactWall pact={address} from={wallet} names={{}} />
+
+            <RulesCard
+              template={pact.template}
+              minDeposit={pact.minDeposit}
+              startTs={pact.startTs}
+              termEnd={pact.termEnd}
+              completionBps={pact.completionBps}
+            />
+
+            {/* Addresses stay out of the main UI (brand rule): one collapsed drawer. */}
+            <details className="text-center">
+              <summary className="cursor-pointer list-none text-xs font-medium text-muted underline-offset-2 hover:underline">
+                Details
+              </summary>
+              <p className="mt-2 text-xs tabular-nums text-muted">Pact {address} · devnet</p>
+            </details>
+          </div>
+        </div>
+      </section>
+    </>
   );
 }
 

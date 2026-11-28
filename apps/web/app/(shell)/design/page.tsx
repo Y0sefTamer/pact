@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Button, Card, Empty, Eyebrow, Money, ProgressBar, SectionTitle, Stat, StatusBadge, TxState } from "@/components/ui";
 import { FundSteps, MemberRow, PactHero } from "@/components/pact-parts";
+import { PageHero } from "@/components/page-hero";
 
 export const metadata: Metadata = {
   title: "Design system — Pact",
@@ -9,8 +10,6 @@ export const metadata: Metadata = {
 
 // Live reference for docs/brand.md. Static by design: no wallet, no data, so it
 // can be screenshotted at 390 and 1280 on any machine.
-// The viewport-wide wrapper escapes the phone column the app shell uses.
-const SHOWCASE = "relative left-1/2 w-[calc(100vw-2.5rem)] max-w-5xl -translate-x-1/2";
 
 const COLORS = [
   { token: "--color-crimson", name: "Crimson", role: "Brand, CTA, progress" },
@@ -55,17 +54,19 @@ function Block({ title, children, hint }: { title: string; hint?: string; childr
 
 export default function DesignPage() {
   return (
-    <div className={SHOWCASE}>
-      {/* Focus: the type, at the size money is set in. */}
-      <header className="pt-6">
-        <Eyebrow tone="brand">Brand pass · live reference</Eyebrow>
-        <h1 className="display mt-5 text-[46px] text-ink sm:text-[72px]">One focus per screen.</h1>
-        <p className="mt-6 max-w-[46ch] text-base leading-relaxed text-body-soft">
-          Every primitive in the Pact UI kit, in light and dark. Spec and contrast notes live in{" "}
-          <code className="text-sm text-ink">docs/brand.md</code>; colours are tokens, so this page shows names rather
-          than hex values.
-        </p>
-      </header>
+    <>
+      <PageHero
+        eyebrow="Brand pass · live reference"
+        title="One focus per screen."
+        body={
+          <>
+            Every primitive in the Pact UI kit, in light and dark. Spec and contrast notes live in{" "}
+            <code className="text-body-invert">docs/brand.md</code>; colours are tokens, so this page shows names
+            rather than hex values.
+          </>
+        }
+      />
+      <div className="mx-auto w-full max-w-[1000px] px-6 py-10 sm:px-8">
 
       <Block title="Palette" hint="15 tokens in globals.css">
         <ul className="grid grid-cols-1 gap-x-10 gap-y-0 sm:grid-cols-2 lg:grid-cols-3">
@@ -268,7 +269,6 @@ export default function DesignPage() {
         <div className="grid gap-6 lg:grid-cols-2">
           <div className="flex flex-col gap-6">
             <PactHero
-              emoji="🏝️"
               name="Group Trip"
               each={50_000_000n}
               memberCount={2}
@@ -352,6 +352,7 @@ export default function DesignPage() {
         Screenshot with <code className="text-ink">pnpm shot /design</code> → .tmp/shots/design-390.png and
         design-1280.png.
       </footer>
-    </div>
+      </div>
+    </>
   );
 }

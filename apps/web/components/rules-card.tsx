@@ -23,7 +23,7 @@ export function RulesCard({
   const completion = Math.round(completionBps / 100);
 
   return (
-    <Card>
+    <Card pad="lg">
       <SectionTitle hint="no fine print">The rules, in plain words</SectionTitle>
       <p className="text-base leading-relaxed text-body">
         Deposit <strong className="font-semibold text-ink">{formatUsdc(minDeposit)}</strong> by{" "}
@@ -39,7 +39,7 @@ export function RulesCard({
         <li>If you hit real hardship, the group can vote to let you out with your interest intact.</li>
       </ul>
       <p className="mt-4 border-t border-hairline pt-3 text-xs text-muted">
-        {preset.emoji} {preset.name} · {preset.maxMembers} people max · one hardship pass
+        {preset.name} · {preset.maxMembers} people max · one hardship pass
       </p>
     </Card>
   );
