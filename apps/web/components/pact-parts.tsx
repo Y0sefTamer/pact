@@ -17,7 +17,7 @@ export type InviteMember = {
   status: number;
 };
 
-const MEMBER_STATUS: Record<number, { label: string; tone: "neutral" | "positive" | "alert" }> = {
+export const MEMBER_STATUS: Record<number, { label: string; tone: "neutral" | "positive" | "alert" }> = {
   0: { label: "Hasn't deposited", tone: "neutral" },
   1: { label: "Deposited", tone: "positive" },
   2: { label: "Left early", tone: "alert" },

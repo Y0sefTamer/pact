@@ -6,7 +6,8 @@ import type { Address, TransactionSigner } from "@solana/kit";
 import { usePollar } from "@pollar/react";
 import { useWallet } from "@/lib/solana/wallet";
 import { usePact } from "@/lib/pact/use-pact";
-import { useHydrated } from "@/lib/use-clock";
+import { useHydrated, useNow } from "@/lib/use-clock";
+import { useMemberNames } from "@/lib/social/use-names";
 import {
   claimMatured,
   depositToInbox,
@@ -18,12 +19,14 @@ import {
   voteWaiver,
 } from "@/lib/pact/actions";
 import { humanizeError } from "@/lib/pact/errors";
-import { formatDate, formatUsdc, percent } from "@/lib/pact/format";
+import { formatDate, formatUsdc } from "@/lib/pact/format";
 import { WAIVER_REASONS, reasonLabel } from "@/lib/pact/reasons";
 import { templateById } from "@/lib/pact/templates";
 import { memberPdaFor, type Rpc } from "@/lib/pact/read";
 import { RulesCard } from "@/components/rules-card";
-import { FundSteps, MemberRow, PactHero } from "@/components/pact-parts";
+import { FundSteps, PactHero, type InviteMember } from "@/components/pact-parts";
+import { MembersList, PactBalanceCard } from "@/components/pact-dashboard";
+import { LeaveEarlyConfirm } from "@/components/leave-early";
 import { WalletGate } from "@/components/account";
 import { SolDripCard } from "@/components/sol-drip";
 import { PactWall } from "@/components/pact-wall";
@@ -43,6 +46,10 @@ export function PactScreen({ address }: { address: string }) {
   const { rpc, snapshot, loading, error, refresh } = usePact(address, wallet);
   const [status, setStatus] = useState<TxStatus>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const names = useMemberNames(address);
+  const now = useNow();
+  const [nudgeStatus, setNudgeStatus] = useState<TxStatus>(null);
+  const [nudging, setNudging] = useState<string | null>(null);
 
   async function run(label: string, pending: string, action: () => Promise<unknown>, success: string) {
     setBusy(label);
@@ -55,6 +62,27 @@ export function PactScreen({ address }: { address: string }) {
       setStatus({ kind: "error", message: humanizeError(cause) });
     } finally {
       setBusy(null);
+    }
+  }
+
+  /** Nudges are private and never optimistic: the server decides if one is allowed. */
+  async function nudge(to: string) {
+    if (!wallet) return;
+    setNudging(to);
+    setNudgeStatus({ kind: "pending", message: "Sending a friendly nudge…" });
+    try {
+      const response = await fetch(`/api/pacts/${address}/nudge`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ from: wallet, to }),
+      });
+      const json = (await response.json()) as { ok?: boolean; error?: string };
+      if (!response.ok || !json.ok) throw new Error(json.error ?? "Could not nudge");
+      setNudgeStatus({ kind: "success", message: "Nudge sent. No money talk, promise." });
+    } catch (error) {
+      setNudgeStatus({ kind: "error", message: humanizeError(error) });
+    } finally {
+      setNudging(null);
     }
   }
 
@@ -82,6 +110,13 @@ export function PactScreen({ address }: { address: string }) {
   const { pact, myMember, waivers } = snapshot;
   const template = templateById(pact.template);
   const ctx = signer ? { rpc, signer } : null;
+  const joinWindowOpen = pact.status === OPEN && (now === null || now < pact.startTs);
+  const memberRows = snapshot.members.map((member) => ({
+    key: member.owner as string,
+    you: member.owner === wallet,
+    status: member.status,
+    name: names[member.owner] ?? null,
+  }));
 
   return (
     <>
@@ -162,6 +197,11 @@ export function PactScreen({ address }: { address: string }) {
                 busy={busy}
                 ctx={ctx}
                 run={run}
+                members={memberRows}
+                joinWindowOpen={joinWindowOpen}
+                onNudge={wallet ? (key) => void nudge(key) : undefined}
+                nudgingKey={nudging}
+                nudgeStatus={nudgeStatus}
               />
             ) : null}
 
@@ -173,7 +213,19 @@ export function PactScreen({ address }: { address: string }) {
             ) : null}
             {myMember && myMember.status === CLAIMED ? <Empty>All settled — your payout is in your wallet.</Empty> : null}
 
-            <MembersCard pact={pact.address} members={snapshot.members} viewer={wallet} open={pact.status === OPEN} />
+            {/* While the pact runs, the members list lives inside the dark hero card. */}
+            {myMember && myMember.status === FUNDED && pact.status === ACTIVE ? null : (
+              <Card pad="lg">
+                <SectionTitle hint={`${memberRows.length} in`}>Who&apos;s in</SectionTitle>
+                <MembersList
+                  members={memberRows}
+                  joinWindowOpen={joinWindowOpen}
+                  onNudge={wallet ? (key) => void nudge(key) : undefined}
+                  nudgingKey={nudging}
+                />
+                <TxState status={nudgeStatus} />
+              </Card>
+            )}
 
             <Card pad="lg">
               <SectionTitle hint="anyone can help">Back the Group Bonus</SectionTitle>
@@ -200,7 +252,7 @@ export function PactScreen({ address }: { address: string }) {
               </Button>
             </Card>
 
-            <PactWall pact={address} from={wallet} names={{}} />
+            <PactWall pact={address} from={wallet} names={names} />
 
             <RulesCard
               template={pact.template}
@@ -394,6 +446,11 @@ function Dashboard({
   busy,
   ctx,
   run,
+  members,
+  joinWindowOpen,
+  onNudge,
+  nudgingKey,
+  nudgeStatus,
 }: {
   pact: NonNullable<ReturnType<typeof usePact>["snapshot"]>["pact"];
   myMember: NonNullable<ReturnType<typeof usePact>["snapshot"]>["members"][number];
@@ -402,8 +459,14 @@ function Dashboard({
   busy: string | null;
   ctx: Ctx;
   run: Run;
+  members: (InviteMember & { name?: string | null })[];
+  joinWindowOpen: boolean;
+  onNudge?: (key: string) => void;
+  nudgingKey: string | null;
+  nudgeStatus: TxStatus;
 }) {
   const [confirmExit, setConfirmExit] = useState(false);
+  const [confirmOpenExit, setConfirmOpenExit] = useState(false);
   const [showHardship, setShowHardship] = useState(false);
   const [reason, setReason] = useState(0);
   const [dismissed, setDismissed] = useState<string[]>([]);
@@ -416,44 +479,38 @@ function Dashboard({
 
   return (
     <div className="flex flex-col gap-4">
-      {/* The vault moment: dark surface, the number that matters most. */}
+      {/* The one dark money surface: deposit, ticking interest, time, members. */}
       {pact.status === ACTIVE ? (
-        <Card tone="dark">
-          <div className="flex items-center gap-2">
-            <span aria-hidden className="h-2 w-2 bg-crimson" />
-            <p className="eyebrow text-[11px] text-muted-quiet">Your payout at the end</p>
-          </div>
-          <p className="figure mt-3 text-[40px] text-white">
-            {formatUsdc(myMember.totalAtMaturity, { precise: true })}
-          </p>
-          <p className="mt-2 text-sm leading-relaxed text-body-invert">
-            {formatUsdc(myMember.principal)} deposit +{" "}
-            <span className="font-semibold text-yield-bright">
-              {formatUsdc(myMember.interest, { precise: true })} interest
-            </span>{" "}
-            + {formatUsdc(keepIfStay, { precise: true })} group bonus
-          </p>
-        </Card>
+        <PactBalanceCard
+          status="active"
+          deposit={myMember.principal}
+          interest={myMember.interest}
+          groupBonus={keepIfStay}
+          startTs={pact.startTs}
+          termEnd={pact.termEnd}
+          members={members}
+          joinWindowOpen={joinWindowOpen}
+          onNudge={onNudge}
+          nudgingKey={nudgingKey}
+        />
       ) : null}
 
-      <div className="grid grid-cols-2 gap-3">
-        <Stat label="Your deposit" value={formatUsdc(myMember.principal)} />
-        <Stat
-          label="Interest so far"
-          value={<span className="text-yield">{formatUsdc(myMember.interest, { precise: true })}</span>}
-          sub="yours if you stay"
-        />
-        <Stat
-          label="Group Bonus if you finish"
-          value={formatUsdc(keepIfStay, { precise: true })}
-          sub={`${percent(pact.fundedCount, pact.startCount)}% on track`}
-        />
-        <Stat
-          label={pact.status === MATURED ? "Ended" : "Your date"}
-          value={<span className="text-[22px]">{formatDate(pact.termEnd)}</span>}
-          sub={pact.status === MATURED ? "all settled" : "one date for everyone"}
-        />
-      </div>
+      {pact.status === ACTIVE ? (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Stat
+            label="Your payout at the end"
+            value={formatUsdc(myMember.totalAtMaturity)}
+            sub="deposit + interest + group bonus"
+          />
+          <Stat
+            label="Everyone's date"
+            value={<span className="text-[22px]">{formatDate(pact.termEnd)}</span>}
+            sub="one date for the whole group"
+          />
+        </div>
+      ) : null}
+
+      {nudgeStatus ? <TxState status={nudgeStatus} /> : null}
 
       {pact.status === ACTIVE ? (
         <>
@@ -493,34 +550,22 @@ function Dashboard({
                 )}
               </div>
             ) : (
-              <div className="rounded-xl border border-alert-line bg-alert-tint p-4">
-                <p className="text-sm leading-relaxed text-crimson">
-                  If you leave now you get <strong>{formatUsdc(myMember.principal)}</strong> back, and you lose{" "}
-                  <strong>{formatUsdc(myMember.interest, { precise: true })}</strong> of interest. It goes to the
-                  people who stayed.
-                </p>
-                <div className="mt-3 flex gap-2">
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    loading={busy === "exit"}
-                    onClick={() =>
-                      ctx &&
-                      run(
-                        "exit",
-                        "Transferring your deposit back…",
-                        () => earlyExit(ctx, pact.address, pact.mint),
-                        "You're out. Your money is back in your wallet.",
-                      )
-                    }
-                  >
-                    Leave anyway
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => setConfirmExit(false)}>
-                    Stay
-                  </Button>
-                </div>
-              </div>
+              <LeaveEarlyConfirm
+                phase="active"
+                deposit={myMember.principal}
+                interest={myMember.interest}
+                busy={busy === "exit"}
+                onCancel={() => setConfirmExit(false)}
+                onConfirm={() =>
+                  ctx &&
+                  run(
+                    "exit",
+                    "Transferring your deposit back…",
+                    () => earlyExit(ctx, pact.address, pact.mint),
+                    "You're out. Your money is back in your wallet.",
+                  )
+                }
+              />
             )}
 
             {showHardship && !myWaiver ? (
@@ -571,23 +616,36 @@ function Dashboard({
           <p className="text-sm leading-relaxed text-body-soft">
             Changed your mind? Leave before the pact starts and you get every dollar back — no penalty.
           </p>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="mt-3"
-            loading={busy === "exit"}
-            onClick={() =>
-              ctx &&
-              run(
-                "exit",
-                "Refunding your deposit…",
-                () => earlyExit(ctx, pact.address, pact.mint),
-                "You're out, and your money is back in your wallet.",
-              )
-            }
-          >
-            Leave and take back {formatUsdc(myMember.principal)}
-          </Button>
+          {confirmOpenExit ? (
+            <div className="mt-4">
+              <LeaveEarlyConfirm
+                phase="open"
+                deposit={myMember.principal}
+                interest={0n}
+                busy={busy === "exit"}
+                onCancel={() => setConfirmOpenExit(false)}
+                onConfirm={() =>
+                  ctx &&
+                  run(
+                    "exit",
+                    "Refunding your deposit…",
+                    () => earlyExit(ctx, pact.address, pact.mint),
+                    "You're out, and your money is back in your wallet.",
+                  )
+                }
+              />
+            </div>
+          ) : (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="mt-3"
+              disabled={busy !== null}
+              onClick={() => setConfirmOpenExit(true)}
+            >
+              Leave and take back {formatUsdc(myMember.principal)}
+            </Button>
+          )}
         </Card>
       ) : null}
 
@@ -677,64 +735,6 @@ function WaiverCard({
           Not now
         </Button>
       </div>
-    </Card>
-  );
-}
-
-function MembersCard({
-  pact,
-  members,
-  viewer,
-  open,
-}: {
-  pact: Address;
-  members: NonNullable<ReturnType<typeof usePact>["snapshot"]>["members"];
-  viewer: string | null;
-  open: boolean;
-}) {
-  const [status, setStatus] = useState<TxStatus>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-
-  async function nudge(to: string) {
-    if (!viewer) return;
-    setBusy(to);
-    setStatus({ kind: "pending", message: "Sending a friendly nudge…" });
-    try {
-      const response = await fetch(`/api/pacts/${pact}/nudge`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ from: viewer, to }),
-      });
-      const json = (await response.json()) as { ok?: boolean; error?: string };
-      if (!response.ok || !json.ok) throw new Error(json.error ?? "Could not nudge");
-      setStatus({ kind: "success", message: "Nudge sent. No money talk, promise." });
-    } catch (error) {
-      setStatus({ kind: "error", message: humanizeError(error) });
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  return (
-    <Card>
-      <SectionTitle hint={`${members.length} in`}>Who&apos;s in</SectionTitle>
-      <ul className="divide-y divide-hairline">
-        {members.map((member, index) => (
-          <MemberRow
-            key={member.address}
-            index={index + 1}
-            member={{ key: member.address, you: member.owner === viewer, status: member.status }}
-            action={
-              open && member.status === 0 && member.owner !== viewer ? (
-                <Button variant="ghost" size="sm" loading={busy === member.owner} onClick={() => void nudge(member.owner)}>
-                  Nudge
-                </Button>
-              ) : undefined
-            }
-          />
-        ))}
-      </ul>
-      <TxState status={status} />
     </Card>
   );
 }

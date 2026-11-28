@@ -3,6 +3,7 @@ import { Button, Card, Empty, Eyebrow, Money, ProgressBar, SectionTitle, Stat, S
 import { FundSteps, MemberRow, PactHero } from "@/components/pact-parts";
 import { PageHero } from "@/components/page-hero";
 import { AccountStateFixtures } from "./account-fixtures";
+import { DashboardFixtures } from "./dashboard-fixtures";
 import { SolDripFixtures } from "./drip-fixtures";
 
 export const metadata: Metadata = {
@@ -265,6 +266,10 @@ export default function DesignPage() {
             </div>
           </Panel>
         </div>
+      </Block>
+
+      <Block title="Active pact dashboard" hint="dark money card · members · wall · leave early">
+        <DashboardFixtures />
       </Block>
 
       <Block title="Account gating" hint="email adds money · wallet signs">
