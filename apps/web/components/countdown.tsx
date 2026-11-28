@@ -18,7 +18,7 @@ export function Countdown({
 
   return (
     <span className={`tabular-nums ${className}`}>
-      {label ? <span className="text-stone-500">{label} </span> : null}
+      {label ? <span className="text-muted">{label} </span> : null}
       {remaining === null ? "…" : formatDuration(remaining)}
     </span>
   );

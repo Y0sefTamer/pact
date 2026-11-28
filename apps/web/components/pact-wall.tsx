@@ -70,12 +70,15 @@ export function PactWall({ pact, from, names }: { pact: string; from: string | n
     <Card>
       <SectionTitle hint={`${cheers.length} cheer${cheers.length === 1 ? "" : "s"}`}>The Pact Wall</SectionTitle>
       {cheers.length === 0 ? (
-        <p className="text-sm text-stone-500">No cheers yet. Be the first to say something kind.</p>
+        <p className="text-sm text-muted">No cheers yet. Be the first to say something kind.</p>
       ) : (
         <ul className="space-y-2">
           {cheers.slice(-12).map((cheer, index) => (
-            <li key={`${cheer.at}-${index}`} className="rounded-2xl bg-stone-50 px-3 py-2 text-sm text-stone-700">
-              <span className="font-medium text-stone-900">
+            <li
+              key={`${cheer.at}-${index}`}
+              className="rounded-xl border border-hairline bg-alabaster px-3 py-2 text-sm text-body"
+            >
+              <span className="font-semibold text-ink">
                 {names[cheer.from] ?? profiles[cheer.from] ?? shortAddress(cheer.from)}
               </span>{" "}
               {cheer.text}
@@ -90,7 +93,7 @@ export function PactWall({ pact, from, names }: { pact: string; from: string | n
             maxLength={120}
             onChange={(event) => setText(event.target.value)}
             placeholder="Say something encouraging"
-            className="min-w-0 flex-1 rounded-2xl bg-white px-3 py-2 text-sm ring-1 ring-stone-300 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+            className="min-w-0 flex-1 rounded-xl border border-hairline bg-white px-3 py-2 text-sm text-ink placeholder:text-muted-quiet focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crimson"
             aria-label="Cheer"
           />
           <Button size="sm" onClick={() => void send()} loading={busy} disabled={!text.trim()}>

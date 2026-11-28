@@ -25,7 +25,7 @@ import { memberPdaFor, type Rpc } from "@/lib/pact/read";
 import { RulesCard } from "@/components/rules-card";
 import { PactWall } from "@/components/pact-wall";
 import { Countdown } from "@/components/countdown";
-import { Button, Card, Empty, Pill, SectionTitle, Stat, StatusBanner, type Status } from "@/components/ui";
+import { Button, Card, Empty, Pill, Progress, SectionTitle, Stat, StatusBanner, type Status } from "@/components/ui";
 
 const OPEN = 0;
 const ACTIVE = 1;
@@ -58,14 +58,20 @@ export function PactScreen({ address }: { address: string }) {
   }
 
   if (loading && !snapshot) {
-    return <div className="mt-10 animate-pulse space-y-3">{[0, 1, 2].map((i) => <div key={i} className="h-24 rounded-3xl bg-stone-200/70" />)}</div>;
+    return (
+      <div className="mt-10 animate-pulse space-y-3">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="h-24 rounded-2xl bg-hairline" />
+        ))}
+      </div>
+    );
   }
 
   if (!snapshot) {
     return (
       <div className="mt-10 space-y-3">
         <Empty>{error ?? "We couldn't find that pact."}</Empty>
-        <Link href="/" className="block text-center text-sm text-stone-500 underline">
+        <Link href="/" className="block text-center text-sm font-medium text-muted underline">
           Back home
         </Link>
       </div>
@@ -77,15 +83,16 @@ export function PactScreen({ address }: { address: string }) {
   const ctx = signer ? { rpc, signer } : null;
   const secondsToStart = pact.startTs - (now ?? pact.startTs);
   const phase = pact.status === MATURED ? "Matured" : pact.status === ACTIVE ? "Running" : secondsToStart > 0 ? "Joining" : "Starting";
+  const startProgress = pact.minMembers > 0 ? Math.round((pact.fundedCount / pact.minMembers) * 100) : 0;
 
   return (
-    <div className="flex flex-col gap-4 pt-2">
+    <div className="flex flex-col gap-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
+          <h1 className="display text-[26px] text-ink">
             {template.emoji} {template.name}
           </h1>
-          <p className="mt-1 text-sm text-stone-600">
+          <p className="mt-2 text-sm text-body-soft">
             {formatUsdc(pact.minDeposit)} each · {plural(pact.memberCount, "member")} of {pact.maxMembers}
           </p>
         </div>
@@ -95,40 +102,43 @@ export function PactScreen({ address }: { address: string }) {
       {pact.status === OPEN ? (
         <Card>
           <div className="flex items-baseline justify-between gap-3">
-            <span className="text-sm text-stone-600">Starts in</span>
-            <Countdown to={pact.startTs} className="text-xl font-semibold" />
+            <span className="text-sm text-body-soft">Starts in</span>
+            <Countdown to={pact.startTs} className="figure text-2xl text-ink" />
           </div>
-          <div className="mt-2 flex items-baseline justify-between gap-3 text-sm text-stone-600">
-            <span>Money added</span>
-            <span className="font-medium text-stone-900">
-              {pact.fundedCount}/{pact.minMembers} needed to start
-            </span>
+          <div className="mt-4">
+            <Progress percent={startProgress} label="Deposits in" />
+            <div className="mt-2 flex items-baseline justify-between gap-3 text-xs">
+              <span className="text-muted">Deposits in</span>
+              <span className="font-semibold text-ink">
+                {pact.fundedCount}/{pact.minMembers} needed to start
+              </span>
+            </div>
           </div>
         </Card>
       ) : (
         <Card>
           <div className="flex items-baseline justify-between gap-3">
-            <span className="text-sm text-stone-600">{pact.status === MATURED ? "Finished" : "Ends in"}</span>
+            <span className="text-sm text-body-soft">{pact.status === MATURED ? "Finished" : "Ends in"}</span>
             {pact.status === MATURED ? (
-              <span className="text-xl font-semibold">{formatDate(pact.termEnd)}</span>
+              <span className="figure text-2xl text-ink">{formatDate(pact.termEnd)}</span>
             ) : (
-              <Countdown to={pact.termEnd} className="text-xl font-semibold" />
+              <Countdown to={pact.termEnd} className="figure text-2xl text-ink" />
             )}
           </div>
         </Card>
       )}
 
       {!wallet ? (
-        <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
-          Connect a wallet to join, add money, or vote.
+        <p className="rounded-xl border border-hairline bg-white px-4 py-3 text-sm font-medium text-body">
+          Sign in to join, add money, or vote.
         </p>
       ) : null}
 
       {wallet && !myMember && pact.status === OPEN ? (
         <Card>
           <SectionTitle hint={`${pact.fundedCount}/${pact.maxMembers} in`}>Join this pact</SectionTitle>
-          <p className="text-sm leading-relaxed text-stone-600">
-            You&apos;ll pledge {formatUsdc(pact.minDeposit)}. You can add the money right after joining.
+          <p className="text-sm leading-relaxed text-body-soft">
+            You&apos;ll deposit {formatUsdc(pact.minDeposit)}. You can add the money right after joining.
           </p>
           <div className="mt-4">
             <Button
@@ -138,7 +148,7 @@ export function PactScreen({ address }: { address: string }) {
                   "join",
                   "Confirming your spot…",
                   () => joinPact(ctx, pact.address, pact.mint),
-                  "You're in. Now add your money.",
+                  "You're in. Now deposit your money.",
                 )
               }
               loading={busy === "join"}
@@ -183,9 +193,9 @@ export function PactScreen({ address }: { address: string }) {
       <MembersCard pact={pact.address} members={snapshot.members} viewer={wallet} open={pact.status === OPEN} />
 
       <Card>
-        <SectionTitle hint="a little help for the group bonus">Back the group</SectionTitle>
-        <p className="text-sm leading-relaxed text-stone-600">
-          Anyone can top up the reserve with a plain transfer. It pays the group bonus if enough people finish.
+        <SectionTitle hint="anyone can help">Back the group bonus</SectionTitle>
+        <p className="text-sm leading-relaxed text-body-soft">
+          Anyone can add a little extra to the group bonus. It is paid out when enough people finish.
         </p>
         <Button
           variant="secondary"
@@ -219,7 +229,7 @@ export function PactScreen({ address }: { address: string }) {
 
       <StatusBanner status={status} />
 
-      <p className="text-center text-xs text-stone-400">
+      <p className="text-center text-xs text-muted-quiet">
         Pact {address.slice(0, 4)}…{address.slice(-4)} · devnet
       </p>
     </div>
@@ -266,7 +276,7 @@ function FundCard({
       const json = (await response.json()) as { ok?: boolean; error?: string; detail?: string };
       if (!response.ok || !json.ok) throw new Error(json.error ?? json.detail ?? "Faucet failed");
       setStatus({ kind: "success", message: "Test USDC is in your wallet." });
-      setNote("Now tap “Add my money” below.");
+      setNote("Now tap “Deposit” below.");
     } catch (cause) {
       setStatus({ kind: "error", message: humanizeError(cause) });
     }
@@ -278,7 +288,7 @@ function FundCard({
       "fund",
       "Adding your money to the group safe…",
       () => depositToInbox(ctx, pact, wallet as Address, mint, due),
-      "Your money is in. You're counted as funded.",
+      "Your deposit is in. You're counted as funded.",
     );
     await refresh();
   }
@@ -296,13 +306,13 @@ function FundCard({
 
   return (
     <Card>
-      <SectionTitle hint="needed to count you in">Add your {formatUsdc(due)}</SectionTitle>
-      <p className="text-sm leading-relaxed text-stone-600">
+      <SectionTitle hint="needed to count you in">Deposit {formatUsdc(due)}</SectionTitle>
+      <p className="text-sm leading-relaxed text-body-soft">
         Your money sits in a group safe that only the pact can move. You keep it even if you leave.
       </p>
       <div className="mt-4 flex flex-col gap-2">
         <Button onClick={() => void addMoney()} loading={busy === "fund"} disabled={!ctx || busy !== null}>
-          Add my {formatUsdc(due)}
+          Deposit {formatUsdc(due)}
         </Button>
         <Button variant="secondary" onClick={() => void faucet()} disabled={busy !== null}>
           Get test USDC
@@ -320,7 +330,7 @@ function FundCard({
         ) : null}
         {hydrated && pollarEnabled ? <PollarPay pactAddress={pact} wallet={wallet} amount={due} onSent={refresh} /> : null}
       </div>
-      {note ? <p className="mt-3 text-xs text-stone-500">{note}</p> : null}
+      {note ? <p className="mt-3 text-xs text-muted">{note}</p> : null}
     </Card>
   );
 }
@@ -360,14 +370,14 @@ function PollarPay({
   if (!isAuthenticated || !solana) return null;
 
   return (
-    <div className="rounded-2xl bg-stone-50 p-3">
+    <div className="rounded-xl border border-hairline bg-alabaster p-3">
       <Button variant="secondary" size="sm" onClick={() => void pay()} loading={busy}>
         Pay with Pollar
       </Button>
-      <p className="mt-2 text-xs text-stone-500">
+      <p className="mt-2 text-xs leading-relaxed text-muted">
         Pollar sends {formatUsdc(amount)} from your Pollar wallet into this pact&apos;s deposit address.
       </p>
-      {message ? <p className="mt-1 text-xs text-stone-600">{message}</p> : null}
+      {message ? <p className="mt-1 text-xs font-medium text-body">{message}</p> : null}
     </div>
   );
 }
@@ -402,15 +412,43 @@ function Dashboard({
 
   return (
     <div className="flex flex-col gap-4">
+      {/* The vault moment: dark surface, the number that matters most. */}
+      {pact.status === ACTIVE ? (
+        <Card tone="dark">
+          <div className="flex items-center gap-2">
+            <span aria-hidden className="h-2 w-2 bg-crimson" />
+            <p className="eyebrow text-[11px] text-muted-quiet">Your payout at the end</p>
+          </div>
+          <p className="figure mt-3 text-[40px] text-white">
+            {formatUsdc(myMember.totalAtMaturity, { precise: true })}
+          </p>
+          <p className="mt-2 text-sm leading-relaxed text-body-invert">
+            {formatUsdc(myMember.principal)} deposit +{" "}
+            <span className="font-semibold text-yield-bright">
+              {formatUsdc(myMember.interest, { precise: true })} interest
+            </span>{" "}
+            + {formatUsdc(keepIfStay, { precise: true })} group bonus
+          </p>
+        </Card>
+      ) : null}
+
       <div className="grid grid-cols-2 gap-3">
         <Stat label="Your deposit" value={formatUsdc(myMember.principal)} />
-        <Stat label="Interest so far" value={formatUsdc(myMember.interest, { precise: true })} sub="yours if you stay" />
         <Stat
-          label="Bonus if the group finishes"
+          label="Interest so far"
+          value={<span className="text-yield">{formatUsdc(myMember.interest, { precise: true })}</span>}
+          sub="yours if you stay"
+        />
+        <Stat
+          label="Group bonus if you finish"
           value={formatUsdc(keepIfStay, { precise: true })}
           sub={`${percent(pact.fundedCount, pact.startCount)}% on track`}
         />
-        <Stat label="At the end" value={formatUsdc(myMember.totalAtMaturity, { precise: true })} sub={formatDate(pact.termEnd)} />
+        <Stat
+          label={pact.status === MATURED ? "Ended" : "Your date"}
+          value={<span className="text-[22px]">{formatDate(pact.termEnd)}</span>}
+          sub={pact.status === MATURED ? "all settled" : "one date for everyone"}
+        />
       </div>
 
       {pact.status === ACTIVE ? (
@@ -441,7 +479,7 @@ function Dashboard({
                   Leave this pact
                 </Button>
                 {myWaiver ? (
-                  <p className="text-xs text-stone-500">
+                  <p className="text-xs text-muted">
                     You asked for hardship relief ({reasonLabel(myWaiver.reason)}). Waiting on the group&apos;s vote.
                   </p>
                 ) : (
@@ -451,8 +489,8 @@ function Dashboard({
                 )}
               </div>
             ) : (
-              <div className="rounded-2xl bg-red-50 p-4">
-                <p className="text-sm leading-relaxed text-red-900">
+              <div className="rounded-xl border border-alert-line bg-alert-tint p-4">
+                <p className="text-sm leading-relaxed text-crimson">
                   If you leave now you get <strong>{formatUsdc(myMember.principal)}</strong> back, and you lose{" "}
                   <strong>{formatUsdc(myMember.interest, { precise: true })}</strong> of interest. It goes to the
                   people who stayed.
@@ -482,15 +520,15 @@ function Dashboard({
             )}
 
             {showHardship && !myWaiver ? (
-              <div className="mt-3 rounded-2xl bg-stone-50 p-4">
-                <label htmlFor="reason" className="text-sm font-medium text-stone-700">
+              <div className="mt-3 rounded-xl border border-hairline bg-alabaster p-4">
+                <label htmlFor="reason" className="text-sm font-semibold text-ink">
                   What&apos;s going on?
                 </label>
                 <select
                   id="reason"
                   value={reason}
                   onChange={(event) => setReason(Number(event.target.value))}
-                  className="mt-2 w-full rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-stone-300"
+                  className="mt-2 w-full rounded-xl border border-hairline bg-white px-3 py-2 text-sm text-ink focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crimson"
                 >
                   {WAIVER_REASONS.map((label, index) => (
                     <option key={label} value={index}>
@@ -498,7 +536,7 @@ function Dashboard({
                     </option>
                   ))}
                 </select>
-                <p className="mt-2 text-xs text-stone-500">
+                <p className="mt-2 text-xs leading-relaxed text-muted">
                   The group votes. If enough support you, you leave with your interest and the others share the cost.
                 </p>
                 <Button
@@ -526,33 +564,7 @@ function Dashboard({
       {pact.status === OPEN ? (
         <Card>
           <SectionTitle hint={`starts ${formatDate(pact.startTs)}`}>Before the start</SectionTitle>
-          <p className="text-sm leading-relaxed text-stone-600">
-            Changed your mind? Leave before the pact starts and you get every dollar back — no penalty.
-          </p>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="mt-3"
-            loading={busy === "exit"}
-            onClick={() =>
-              ctx &&
-              run(
-                "exit",
-                "Refunding your deposit…",
-                () => earlyExit(ctx, pact.address, pact.mint),
-                "You're out, and your money is back in your wallet.",
-              )
-            }
-          >
-            Leave and take back {formatUsdc(myMember.principal)}
-          </Button>
-        </Card>
-      ) : null}
-
-      {pact.status === OPEN ? (
-        <Card>
-          <SectionTitle hint={`starts ${formatDate(pact.startTs)}`}>Before the start</SectionTitle>
-          <p className="text-sm leading-relaxed text-stone-600">
+          <p className="text-sm leading-relaxed text-body-soft">
             Changed your mind? Leave before the pact starts and you get every dollar back — no penalty.
           </p>
           <Button
@@ -576,18 +588,24 @@ function Dashboard({
       ) : null}
 
       {pact.status === MATURED ? (
-        <Card>
-          <SectionTitle hint={pact.completionMet ? "group bonus unlocked" : "no group bonus this time"}>
+        <Card tone="dark">
+          <SectionTitle
+            tone="dark"
+            hint={pact.completionMet ? <span className="text-yield-bright">group bonus unlocked</span> : "no group bonus this time"}
+          >
             The pact finished
           </SectionTitle>
-          <p className="text-sm leading-relaxed text-stone-600">
-            Your payout is {formatUsdc(myMember.totalAtMaturity, { precise: true })}: your{" "}
-            {formatUsdc(myMember.principal)} back, {formatUsdc(myMember.interest, { precise: true })} interest and{" "}
-            {formatUsdc(myMember.bonus + myMember.completionShare, { precise: true })} bonus.
+          <p className="figure mt-1 text-[34px] text-white">
+            {formatUsdc(myMember.totalAtMaturity, { precise: true })}
+          </p>
+          <p className="mt-2 text-sm leading-relaxed text-body-invert">
+            Your {formatUsdc(myMember.principal)} deposit back,{" "}
+            {formatUsdc(myMember.interest, { precise: true })} interest and{" "}
+            {formatUsdc(myMember.bonus + myMember.completionShare, { precise: true })} group bonus.
           </p>
           {myMember.status === FUNDED ? (
             <Button
-              className="mt-3"
+              className="mt-4"
               loading={busy === "claim"}
               onClick={() =>
                 ctx &&
@@ -620,37 +638,44 @@ function WaiverCard({
   onNotNow: () => void;
 }) {
   return (
-    <Card className="ring-2 ring-amber-200">
-      <SectionTitle hint={`${waiver.quorumPercent}% needed`}>Hardship request</SectionTitle>
-      <p className="text-sm leading-relaxed text-stone-700">
-        A member asked to leave for <strong>{reasonLabel(waiver.reason)}</strong>. They put in{" "}
+    <Card tone="dark">
+      <SectionTitle tone="dark" hint={`${waiver.quorumPercent}% needed`}>
+        Hardship request
+      </SectionTitle>
+      <p className="text-sm leading-relaxed text-body-invert">
+        A member asked to leave for <strong className="text-white">{reasonLabel(waiver.reason)}</strong>. They put in{" "}
         {formatUsdc(waiver.requesterPrincipal)} and would keep{" "}
-        <strong>{formatUsdc(waiver.requesterInterest, { precise: true })}</strong> of interest.
+        <strong className="text-white">{formatUsdc(waiver.requesterInterest, { precise: true })}</strong> of interest.
       </p>
-      <div className="mt-3 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">
-        Supporting costs you about <strong>{formatUsdc(waiver.costToViewer, { precise: true })}</strong> of your bonus.
-        Every stayer shares that cost.
+      <div className="mt-3 rounded-xl border border-charcoal bg-charcoal p-3 text-sm leading-relaxed text-body-invert">
+        Supporting costs you about{" "}
+        <strong className="text-white">{formatUsdc(waiver.costToViewer, { precise: true })}</strong> of your group
+        bonus. Every stayer shares that cost.
       </div>
-      <div className="mt-3">
-        <div className="h-2 overflow-hidden rounded-full bg-stone-200">
-          <div className="h-full rounded-full bg-amber-500" style={{ width: `${Math.min(100, waiver.progressPercent)}%` }} />
-        </div>
-        <p className="mt-1 text-xs text-stone-500">
+      <div className="mt-4">
+        <Progress percent={waiver.progressPercent} tone="dark" label="Support so far" />
+        <p className="mt-2 text-xs text-muted-quiet">
           {waiver.quorumPercent}% needed, {waiver.progressPercent}% so far
         </p>
       </div>
-      <div className="mt-3 flex gap-2">
-        <Button size="sm" loading={busy === "vote"} onClick={onSupport} className="flex-1" disabled={busy !== null || waiver.votedByViewer}>
+      <div className="mt-4 flex gap-2">
+        <Button
+          size="sm"
+          variant="approve-dark"
+          loading={busy === "vote"}
+          onClick={onSupport}
+          className="flex-1"
+          disabled={busy !== null || waiver.votedByViewer}
+        >
           {waiver.votedByViewer ? "You supported" : "Support"}
         </Button>
-        <Button size="sm" variant="ghost" onClick={onNotNow} disabled={busy !== null}>
+        <Button size="sm" variant="ghost-dark" onClick={onNotNow} disabled={busy !== null}>
           Not now
         </Button>
       </div>
     </Card>
   );
 }
-
 
 function MembersCard({
   pact,
@@ -689,22 +714,17 @@ function MembersCard({
   return (
     <Card>
       <SectionTitle hint={`${members.length} in`}>Who&apos;s in</SectionTitle>
-      <ul className="divide-y divide-stone-100">
+      <ul className="divide-y divide-hairline">
         {members.map((member, index) => (
-          <li key={member.address} className="flex items-center justify-between gap-3 py-2 text-sm">
-            <span className="font-medium text-stone-800">
+          <li key={member.address} className="flex items-center justify-between gap-3 py-3 text-sm">
+            <span className="font-semibold text-ink">
               Member {index + 1}
-              {member.owner === viewer ? " (you)" : ""}
+              {member.owner === viewer ? <span className="font-normal text-muted"> (you)</span> : ""}
             </span>
-            <span className="flex items-center gap-2 text-xs text-stone-500">
-              {member.status === 0 ? "hasn't added money yet" : member.status === 1 ? "funded" : member.status === 2 ? "left" : member.status === 3 ? "waived" : "paid"}
+            <span className="flex items-center gap-2 text-xs text-muted">
+              {member.status === 0 ? "hasn't deposited yet" : member.status === 1 ? "deposited" : member.status === 2 ? "left" : member.status === 3 ? "waived" : "paid"}
               {open && member.status === 0 && member.owner !== viewer ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  loading={busy === member.owner}
-                  onClick={() => void nudge(member.owner)}
-                >
+                <Button variant="ghost" size="sm" loading={busy === member.owner} onClick={() => void nudge(member.owner)}>
                   Nudge
                 </Button>
               ) : null}
