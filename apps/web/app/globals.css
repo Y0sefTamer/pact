@@ -1,26 +1,55 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* PACT brand tokens. One source of truth: every screen uses these names, never
+   raw hex values, so the palette can be audited in one file. */
+@theme {
+  --color-crimson: #c80000;
+  --color-ink: #0d0e11;
+  --color-charcoal: #1e293b;
+  --color-alabaster: #f8fafc;
+  --color-hairline: #e2e8f0;
+  --color-muted: #64748b;
+  --color-muted-quiet: #94a3b8;
+  --color-body: #334155;
+  --color-body-soft: #475569;
+  --color-body-invert: #cbd5e1;
+  --color-yield: #16a34a;
+  --color-yield-bright: #22c55e;
+  --color-alert-tint: #fef2f2;
+  --color-alert-line: #fecaca;
+
+  --font-display: var(--font-oswald), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+@layer base {
+  body {
+    @apply bg-alabaster font-sans text-body antialiased;
+  }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  ::selection {
+    background: var(--color-crimson);
+    color: #ffffff;
+  }
+
+  :focus-visible {
+    outline-color: var(--color-crimson);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  /* Display: Oswald 700, uppercase, tight tracking, 1.1 line height. */
+  .display {
+    @apply font-display uppercase leading-[1.1] tracking-[-0.01em];
+  }
+
+  /* Eyebrow: Inter 700, uppercase, 14px, 0.08em tracking. */
+  .eyebrow {
+    @apply text-sm font-bold uppercase tracking-[0.08em];
+  }
+
+  /* Big money figures and stats: display face, tabular so columns line up. */
+  .figure {
+    @apply font-display tabular-nums leading-[1.1] tracking-[-0.01em];
+  }
 }
