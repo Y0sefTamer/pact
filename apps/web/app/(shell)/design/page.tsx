@@ -3,6 +3,7 @@ import { Button, Card, Empty, Eyebrow, Money, ProgressBar, SectionTitle, Stat, S
 import { FundSteps, MemberRow, PactHero } from "@/components/pact-parts";
 import { PageHero } from "@/components/page-hero";
 import { AccountStateFixtures } from "./account-fixtures";
+import { SolDripFixtures } from "./drip-fixtures";
 
 export const metadata: Metadata = {
   title: "Design system — Pact",
@@ -268,6 +269,10 @@ export default function DesignPage() {
 
       <Block title="Account gating" hint="email adds money · wallet signs">
         <AccountStateFixtures />
+      </Block>
+
+      <Block title="Devnet SOL" hint="the member pays their own fee; the drip removes the faucet step">
+        <SolDripFixtures />
       </Block>
 
       <Block title="Invite and fund" hint="the pact screen: dark hero, members, money steps">

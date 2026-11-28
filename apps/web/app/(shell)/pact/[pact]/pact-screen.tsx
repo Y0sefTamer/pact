@@ -25,6 +25,7 @@ import { memberPdaFor, type Rpc } from "@/lib/pact/read";
 import { RulesCard } from "@/components/rules-card";
 import { FundSteps, MemberRow, PactHero } from "@/components/pact-parts";
 import { WalletGate } from "@/components/account";
+import { SolDripCard } from "@/components/sol-drip";
 import { PactWall } from "@/components/pact-wall";
 import { Button, Card, Empty, Eyebrow, ProgressBar, SectionTitle, Stat, TxState, type TxStatus } from "@/components/ui";
 
@@ -141,6 +142,8 @@ export function PactScreen({ address }: { address: string }) {
                 setStatus={setStatus}
               />
             ) : null}
+
+            <SolDripCard />
           </div>
         }
       />

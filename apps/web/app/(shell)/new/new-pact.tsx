@@ -12,6 +12,7 @@ import { useWallet } from "@/lib/solana/wallet";
 import { Button, Card, Eyebrow, Money, StatusBadge, TxState, type TxStatus } from "@/components/ui";
 import { PageHero } from "@/components/page-hero";
 import { WalletGate } from "@/components/account";
+import { SolDripCard } from "@/components/sol-drip";
 
 const windowLabel = (seconds: number) =>
   seconds >= 86_400
@@ -119,8 +120,9 @@ export function NewPact({ showDemo }: { showDemo: boolean }) {
 
           {/* The wallet warning comes before the rules, so it never appears as a
               surprise when the create button turns out to be disabled. */}
-          <div className="mt-8 max-w-[560px]">
+          <div className="mt-8 max-w-[560px] flex flex-col gap-4">
             <WalletGate />
+            <SolDripCard />
           </div>
 
           {selected ? (

@@ -42,15 +42,23 @@ interface NudgeLog {
   at: number;
 }
 
+/** One devnet SOL drip. Kept forever: an address may only be dripped once. */
+interface DripLog {
+  address: string;
+  ip: string;
+  at: number;
+}
+
 interface Database {
   meta: PactMeta[];
   profiles: MemberProfile[];
   cheers: Cheer[];
   waiverNotes: WaiverNote[];
   nudges: NudgeLog[];
+  drips: DripLog[];
 }
 
-const DEFAULTS: Database = { meta: [], profiles: [], cheers: [], waiverNotes: [], nudges: [] };
+const DEFAULTS: Database = { meta: [], profiles: [], cheers: [], waiverNotes: [], nudges: [], drips: [] };
 
 export function dbPath(): string {
   return process.env.PACT_DB_PATH ?? path.join(process.cwd(), ".data", "pact.json");
@@ -158,6 +166,28 @@ export function canNudge(pact: string, to: string, windowOpen: boolean): { ok: b
 export function recordNudge(pact: string, to: string) {
   const database = read();
   database.nudges = [...database.nudges, { pact, to, at: now() }].slice(-2000);
+  write(database);
+}
+
+// ---------------------------------------------------------------------------
+// Devnet SOL drip (lib/../app/api/drip). Same JSON store, separate table.
+
+export function hasDripped(address: string): boolean {
+  return read().drips.some((drip) => drip.address === address);
+}
+
+export function countDripsSince(since: number): number {
+  return read().drips.filter((drip) => drip.at >= since).length;
+}
+
+export function countDripsForIpSince(ip: string, since: number): number {
+  return read().drips.filter((drip) => drip.ip === ip && drip.at >= since).length;
+}
+
+/** Recorded only after a drip is sent, so a failed send never burns an address. */
+export function recordDrip(address: string, ip: string) {
+  const database = read();
+  database.drips = [...database.drips, { address, ip, at: now() }];
   write(database);
 }
 
