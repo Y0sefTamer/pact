@@ -67,6 +67,7 @@ pnpm client:generate                          # Codama: IDL -> packages/client/s
 pnpm devnet:seed                              # Config + mock USDC + funded yield_src + demo pact
 pnpm devnet:check                             # create -> join -> reconcile with the generated client
 pnpm devnet:lifecycle                         # the same pact through start -> accrue -> finalize -> claim
+pnpm devnet:ui                                # the app's own action/read code, driven on devnet
 ```
 
 `pnpm devnet:check` is the Batch 5 proof: it generates two throwaway member keypairs, creates a pact,
@@ -84,6 +85,46 @@ solvency invariant (paid out ≤ principal + yield transferred + reserve).
 Two operational notes: `Config` is a per-program singleton pinned to the seeded mint, so a fresh
 environment needs its own program ID (or `PACT_MINT=<a mint you control>` plus a reset); and the devnet
 wallet that owns the mint and the upgrade authority is *not* in this repo.
+
+## The app (Batch 6)
+
+```bash
+pnpm devnet:seed        # once: Config, mock USDC, funded yield source, demo pact
+pnpm dev                # http://localhost:3000
+```
+
+The flow is one column, mobile-first:
+
+1. **Landing** - connect a wallet (Wallet Standard) and, optionally, continue with Google through
+   Pollar for the seedless path.
+2. **Start a pact** - pick Group Trip, Shared Milestone or 30-Day Discipline (Demo Sprint appears only
+   with `?demo=1`), then sign `create_pact`.
+3. **Invite page** (`/pact/<address>`) - the plain-English rules card, the join button, and once you
+   join, the funding card.
+4. **Fund** - "Get test USDC" mints mock USDC to your wallet (devnet), then "Add my money" moves it
+   into your per-member inbox and reconciles it in one signature. A Pollar sponsored transfer +
+   "confirm deposit" is offered too. The ramp itself has no devnet corridors, so the faucet stands in.
+5. **Dashboard** - your deposit, interest so far, the bonus you keep if the group finishes, the total
+   at the end date, and a live countdown. Early exit shows the exact interest you'd give up before it
+   signs anything.
+6. **Hardship** - request a waiver with a reason tag; other members see the voter card with the
+   requester's interest, the exact bonus cost to *them*, "50% needed, x% so far", and
+   Support / Not now ("Not now" sends nothing).
+7. **At maturity** - Collect pays out principal + interest + bonus.
+
+Every action renders a pending state ("Confirming…"), a success message with the next step, and a
+human sentence instead of a raw program error (`apps/web/lib/pact/errors.ts`).
+
+The transaction and read logic lives in `apps/web/lib/pact/{actions,read}.ts`, framework-free, so
+`pnpm devnet:ui` drives the exact functions the buttons call, with two fresh keypairs standing in for
+two wallets. It asserts that dashboard interest matches the on-chain index, that an early exit returns
+exactly the principal while the stayer's bonus grows from the forfeit, that the waiver card's cost is
+70% of the requester's interest weighted by the viewer's principal, and that the waiver pays principal
++ interest while the stayer keeps their interest and gives up exactly that bonus.
+
+**Known gap:** the final two-wallet click-through in a real browser (Phantom A + Phantom B) has to be
+done by hand; this environment has no browser wallet. Everything below the clicks is covered by
+`devnet:ui`.
 
 ## Pollar integration (Batch 0 result)
 

@@ -64,7 +64,7 @@ export function writeState(state: unknown) {
  * logs instead of a bare RPC error), then send and poll until confirmed.
  */
 export async function sendTransaction(rpc: any, feePayer: any, instructions: any[], label: string) {
-  const { value: blockhash } = await rpc.getLatestBlockhash({ commitment: "confirmed" }).send();
+  const { value: blockhash } = await retry(() => rpc.getLatestBlockhash({ commitment: "confirmed" }).send());
   const message = pipe(
     createTransactionMessage({ version: 0 }),
     (m: any) => setTransactionMessageFeePayerSigner(feePayer, m),
@@ -75,15 +75,19 @@ export async function sendTransaction(rpc: any, feePayer: any, instructions: any
   const signed = await signTransactionMessageWithSigners(message);
   const wire = getBase64EncodedWireTransaction(signed);
 
-  const simulation = await rpc
-    .simulateTransaction(wire, { encoding: "base64", commitment: "confirmed", sigVerify: false, replaceRecentBlockhash: true })
-    .send();
+  const simulation = await retry(() =>
+    rpc
+      .simulateTransaction(wire, { encoding: "base64", commitment: "confirmed", sigVerify: false, replaceRecentBlockhash: true })
+      .send(),
+  );
   if (simulation.value.err) {
     const logs = (simulation.value.logs ?? []).join("\n");
     throw new Error(`${label}: simulation failed ${JSON.stringify(simulation.value.err)}\n${logs}`);
   }
 
-  const signature = await rpc.sendTransaction(wire, { encoding: "base64", preflightCommitment: "confirmed" }).send();
+  const signature = await retry(() =>
+    rpc.sendTransaction(wire, { encoding: "base64", preflightCommitment: "confirmed" }).send(),
+  );
   await waitForConfirmation(rpc, signature);
   console.log(`  sent ${label}: ${signature}`);
   return signature;
@@ -92,7 +96,7 @@ export async function sendTransaction(rpc: any, feePayer: any, instructions: any
 async function waitForConfirmation(rpc: any, signature: string, timeoutMs = 90_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const { value } = await rpc.getSignatureStatuses([signature]).send();
+    const { value } = await retry(() => rpc.getSignatureStatuses([signature]).send());
     const status = value?.[0];
     if (status?.err) {
       throw new Error(`transaction ${signature} failed: ${JSON.stringify(status.err)}`);
@@ -104,6 +108,23 @@ async function waitForConfirmation(rpc: any, signature: string, timeoutMs = 90_0
 }
 
 export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Public devnet RPC rate-limits bursts; wait instead of failing the run. */
+export async function retry<T>(call: () => Promise<T>, attempts = 6): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      return await call();
+    } catch (error) {
+      lastError = error;
+      const context = (error as { context?: { statusCode?: number; message?: string } })?.context;
+      const limited = context?.statusCode === 429 || /too many requests|429/i.test(`${context?.message ?? ""} ${String(error)}`);
+      if (!limited) throw error;
+      await sleep(1_500 * (attempt + 1));
+    }
+  }
+  throw lastError;
+}
 
 /** Reads and decodes an Anchor account with the generated codec. */
 export async function fetchDecoded(rpc: any, address: string, decode: (account: any) => any) {

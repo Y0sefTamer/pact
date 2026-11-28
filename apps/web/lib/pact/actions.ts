@@ -226,7 +226,7 @@ async function ensureMemberTokenAccount(
 /** Builds, signs (wallet or keypair) and confirms one transaction. */
 async function send(ctx: WalletContext, instructions: Instruction[]): Promise<string> {
   const feePayer = ctx.feePayer ?? ctx.signer;
-  const { value: blockhash } = await ctx.rpc.getLatestBlockhash({ commitment: "confirmed" }).send();
+  const { value: blockhash } = await withRetry(() => ctx.rpc.getLatestBlockhash({ commitment: "confirmed" }).send());
   const message = pipe(
     createTransactionMessage({ version: 0 }),
     (tx) => setTransactionMessageFeePayerSigner(feePayer, tx),
@@ -236,21 +236,41 @@ async function send(ctx: WalletContext, instructions: Instruction[]): Promise<st
   );
   const signed = await signTransactionMessageWithSigners(message);
   const wire = getBase64EncodedWireTransaction(signed);
-  const signature = await ctx.rpc
-    .sendTransaction(wire, { encoding: "base64", preflightCommitment: "confirmed" })
-    .send();
+  const signature = await withRetry(() =>
+    ctx.rpc.sendTransaction(wire, { encoding: "base64", preflightCommitment: "confirmed" }).send(),
+  );
   await waitForConfirmation(ctx.rpc, signature);
   return signature;
 }
 
-async function waitForConfirmation(rpc: Rpc, signature: string, timeoutMs = 90_000): Promise<void> {
+async function waitForConfirmation(rpc: Rpc, signature: string, timeoutMs = 120_000): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const { value } = await rpc.getSignatureStatuses([signature as never]).send();
+    const { value } = await withRetry(() => rpc.getSignatureStatuses([signature as never]).send());
     const status = value?.[0];
     if (status?.err) throw new Error(`transaction failed: ${JSON.stringify(status.err)}`);
     if (status?.confirmationStatus === "confirmed" || status?.confirmationStatus === "finalized") return;
-    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
   }
   throw new Error(`Transaction ${signature.slice(0, 8)}… is taking too long. Check the explorer.`);
+}
+
+/** Public devnet RPC rate-limits bursts; back off instead of failing a payment. */
+async function withRetry<T>(call: () => Promise<T>, attempts = 6): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      return await call();
+    } catch (error) {
+      lastError = error;
+      if (!isRateLimited(error)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 1_500 * (attempt + 1)));
+    }
+  }
+  throw lastError;
+}
+
+function isRateLimited(error: unknown): boolean {
+  const context = (error as { context?: { statusCode?: number; message?: string } })?.context;
+  return context?.statusCode === 429 || /too many requests|429/i.test(`${context?.message ?? ""} ${String(error)}`);
 }

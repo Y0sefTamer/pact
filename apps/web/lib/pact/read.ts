@@ -190,10 +190,12 @@ export async function loadPact(rpc: Rpc, pactAddress: Address, viewer: Address |
     waiverAccounts.map(async (waiver) => {
       const requester = members.find((member) => member.address === waiver.member);
       const requesterPayout = requester ? requester.principal + requester.interest + requester.bonus : 0n;
-      // A waiver costs the stayers the 70% a forfeit would have shared out.
-      // The viewer's slice is weighted by their own principal.
+      // A waiver costs the stayers the 70% of *accrued interest* that a forfeit
+      // would have shared out (principal is never part of it). The viewer's
+      // slice is weighted by their own principal.
       const remainingWeight = pact.totalWeight - (requester?.principal ?? 0n);
-      const stayerCut = (requesterPayout * 7_000n) / 10_000n;
+      const forfeitable = (requester?.interest ?? 0n) + (requester?.bonus ?? 0n);
+      const stayerCut = (forfeitable * 7_000n) / 10_000n;
       const costToViewer =
         myMember && remainingWeight > 0n && myMember.address !== waiver.member
           ? (stayerCut * myMember.principal) / remainingWeight

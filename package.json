@@ -11,7 +11,8 @@
     "client:generate": "node packages/client/codama.mjs",
     "devnet:seed": "node scripts/devnet/seed.ts",
     "devnet:check": "node scripts/devnet/check.ts",
-    "devnet:lifecycle": "node scripts/devnet/lifecycle.ts"
+    "devnet:lifecycle": "node scripts/devnet/lifecycle.ts",
+    "devnet:ui": "node scripts/devnet/ui-flow.ts"
   },
   "devDependencies": {
     "@pact/client": "workspace:*",
