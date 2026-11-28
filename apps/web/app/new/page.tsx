@@ -4,7 +4,7 @@ import { NewPact } from "./new-pact";
 const Skeleton = () => (
   <div className="mt-10 animate-pulse space-y-3">
     {[0, 1, 2].map((index) => (
-      <div key={index} className="h-24 rounded-3xl bg-stone-200/70" />
+      <div key={index} className="h-24 rounded-2xl bg-hairline" />
     ))}
   </div>
 );

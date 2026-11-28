@@ -1,9 +1,11 @@
 "use client";
 
-// Wallet + Pollar bar. Two connectors, on purpose (AGENTS 4.6, rung 3):
+// Account + Pollar bar. Two connectors, on purpose (AGENTS 4.6, rung 3):
 //  - Wallet Standard (Phantom/Solflare) signs the Pact program calls.
 //  - Pollar is the seedless onboarding path and the sponsored transfer into a
 //    member's inbox.
+//
+// Visible copy stays consumer-friendly: "sign in", never "connect wallet".
 
 import { usePollar } from "@pollar/react";
 import { useHydrated } from "@/lib/use-clock";
@@ -19,27 +21,33 @@ export function WalletBar() {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 ring-1 ring-stone-200">
-        <div>
-          <div className="text-xs font-medium uppercase tracking-wide text-stone-500">Your wallet</div>
-          <div className="text-sm font-semibold text-stone-900">
-            {ready ? shortAddress(address!) : status === "reconnecting" || status === "pending" ? "Reconnecting…" : "Not connected"}
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-hairline bg-white px-4 py-3">
+        <div className="min-w-0">
+          <div className="eyebrow text-[11px] text-muted">Your account</div>
+          <div className="mt-1 truncate text-sm font-semibold text-ink">
+            {ready
+              ? shortAddress(address!)
+              : status === "reconnecting" || status === "pending"
+                ? "Signing in…"
+                : "Not signed in"}
           </div>
         </div>
         {ready ? (
           <Button variant="ghost" size="sm" onClick={() => void disconnect()}>
-            Disconnect
+            Sign out
           </Button>
         ) : wallets.length > 0 ? (
           <div className="flex flex-wrap justify-end gap-2">
             {wallets.map((wallet) => (
-              <Button key={wallet.name} size="sm" onClick={() => void connect(wallet)}>
-                Connect {wallet.name}
+              <Button key={wallet.name} variant="secondary" size="sm" onClick={() => void connect(wallet)}>
+                Sign in with {wallet.name}
               </Button>
             ))}
           </div>
         ) : (
-          <span className="text-right text-xs text-stone-500">Install Phantom (or any browser wallet) to sign.</span>
+          <span className="text-right text-xs leading-snug text-muted">
+            No wallet in this browser yet. You can still sign in below.
+          </span>
         )}
       </div>
       <PollarSlot />
@@ -58,10 +66,10 @@ function PollarRow() {
   const solana = wallets.find((wallet) => wallet.chain === "SOLANA");
 
   return (
-    <div className="flex items-center justify-between gap-3 rounded-2xl bg-stone-100 px-4 py-3">
-      <div>
-        <div className="text-xs font-medium uppercase tracking-wide text-stone-500">Pollar</div>
-        <div className="text-sm font-semibold text-stone-900">
+    <div className="flex items-center justify-between gap-3 rounded-2xl border border-hairline bg-alabaster px-4 py-3">
+      <div className="min-w-0">
+        <div className="eyebrow text-[11px] text-muted">Pollar</div>
+        <div className="mt-1 truncate text-sm font-semibold text-ink">
           {isAuthenticated && solana ? shortAddress(solana.address) : "Not signed in"}
         </div>
       </div>
@@ -71,10 +79,10 @@ function PollarRow() {
         </Button>
       ) : (
         <Button variant="secondary" size="sm" onClick={() => login({ provider: "google" })}>
-          Continue with Google
+          Sign in with Google
         </Button>
       )}
-      {isAuthenticated && !verified ? <span className="text-xs text-stone-500">Checking session…</span> : null}
+      {isAuthenticated && !verified ? <span className="text-xs text-muted">Checking session…</span> : null}
     </div>
   );
 }

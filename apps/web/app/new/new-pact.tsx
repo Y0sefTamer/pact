@@ -9,7 +9,7 @@ import { humanizeError } from "@/lib/pact/errors";
 import { formatUsdc } from "@/lib/pact/format";
 import { TEMPLATES, visibleTemplates, type TemplatePreset } from "@/lib/pact/templates";
 import { useWallet } from "@/lib/solana/wallet";
-import { Button, Card, StatusBanner, type Status } from "@/components/ui";
+import { Button, Card, SectionTitle, StatusBanner, type Status } from "@/components/ui";
 
 export function NewPact({ showDemo }: { showDemo: boolean }) {
   const router = useRouter();
@@ -39,14 +39,15 @@ export function NewPact({ showDemo }: { showDemo: boolean }) {
   }
 
   return (
-    <div className="flex flex-col gap-4 pt-4">
+    <div className="flex flex-col gap-4">
       <div>
-        <Link href="/" className="text-sm text-stone-500 hover:text-stone-800">
+        <Link href="/" className="text-sm font-medium text-muted hover:text-ink">
           ← Back
         </Link>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight">Pick a rhythm</h1>
-        <p className="mt-1 text-sm text-stone-600">
-          Each pact locks the same amount for everyone. You can change the amount after you pick.
+        <p className="eyebrow mt-4 text-[11px] text-crimson">New pact</p>
+        <h1 className="display mt-2 text-[30px] text-ink">Pick a rhythm</h1>
+        <p className="mt-2 text-sm leading-relaxed text-body-soft">
+          Everyone in a pact deposits the same amount. You can change it after you pick a rhythm.
         </p>
       </div>
 
@@ -59,18 +60,19 @@ export function NewPact({ showDemo }: { showDemo: boolean }) {
               type="button"
               onClick={() => setSelected(template)}
               aria-pressed={active}
-              className={`rounded-3xl bg-white p-4 text-left shadow-sm ring-1 transition ${
-                active ? "ring-2 ring-emerald-600" : "ring-stone-200 hover:ring-stone-300"
+              className={`rounded-xl border p-4 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crimson ${
+                active ? "border-crimson bg-alabaster" : "border-hairline bg-white hover:border-muted-quiet"
               }`}
             >
               <div className="flex items-baseline justify-between gap-3">
-                <span className="text-base font-semibold text-stone-900">
+                <span className="text-base font-semibold text-ink">
                   {template.emoji} {template.name}
                 </span>
-                <span className="text-sm font-medium text-stone-500">{formatUsdc(template.minDepositBase)}</span>
+                <span className="figure text-xl text-ink">{formatUsdc(template.minDepositBase)}</span>
               </div>
-              <p className="mt-1 text-sm leading-relaxed text-stone-600">{template.blurb}</p>
-              <p className="mt-2 text-xs text-stone-400">{template.example}</p>
+              <p className="mt-1 text-sm leading-relaxed text-body-soft">{template.blurb}</p>
+              <p className="mt-2 text-xs text-muted">{template.example}</p>
+              {active ? <p className="eyebrow mt-2 text-[10px] text-crimson">Selected</p> : null}
             </button>
           );
         })}
@@ -78,20 +80,20 @@ export function NewPact({ showDemo }: { showDemo: boolean }) {
 
       {selected ? (
         <Card>
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">Ready?</h2>
-          <p className="mt-2 text-sm leading-relaxed text-stone-700">
-            You&apos;ll add {formatUsdc(selected.minDepositBase)} first. Friends have{" "}
+          <SectionTitle hint="one clear next step">Ready?</SectionTitle>
+          <p className="text-sm leading-relaxed text-body-soft">
+            You&apos;ll deposit {formatUsdc(selected.minDepositBase)} first. Friends have{" "}
             {Math.round(selected.joinWindowSecs / 86_400) >= 1
               ? `${Math.round(selected.joinWindowSecs / 86_400)} day${selected.joinWindowSecs >= 172_800 ? "s" : ""}`
               : `${selected.joinWindowSecs} seconds`}{" "}
-            to join and add theirs.
+            to join and deposit theirs.
           </p>
         </Card>
       ) : null}
 
       {!address ? (
-        <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
-          Connect a wallet above to create the pact.
+        <p className="rounded-xl border border-hairline bg-white px-4 py-3 text-sm font-medium text-body">
+          Sign in above to create the pact.
         </p>
       ) : null}
 
