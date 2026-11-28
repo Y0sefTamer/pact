@@ -130,6 +130,77 @@ Two operational notes: `Config` is a per-program singleton pinned to the seeded 
 environment needs its own program ID (or `PACT_MINT=<a mint you control>` plus a reset); and the devnet
 wallet that owns the mint and the upgrade authority is *not* in this repo.
 
+## Deploy on Vercel
+
+The app deploys as-is (root directory `apps/web`, Vercel detects Next.js). A serverless runtime has no
+writable disk and no long-lived process, so two things are configured through env vars instead: the
+signing keys arrive as values, and the social data lives in Upstash Redis.
+
+### Required environment variables
+
+Names only — values never go in this repo. `NEXT_PUBLIC_*` are public by definition; every other name
+is server-only and must **not** get a `NEXT_PUBLIC_` prefix.
+
+| Variable | Needed for | Notes |
+|---|---|---|
+| `NEXT_PUBLIC_POLLAR_PUBLISHABLE_KEY` | login, ramps | public |
+| `NEXT_PUBLIC_SOLANA_RPC_URL` | browser reads | public |
+| `NEXT_PUBLIC_PACT_PROGRAM_ID` | browser reads | public, defaults to the devnet program above |
+| `POLLAR_SECRET_KEY` | Pollar server calls | server-only |
+| `SOLANA_RPC_URL` | every server-side read/send | server-only; wins over the public one |
+| `CLUSTER` | devnet gate | `devnet` |
+| `SOLANA_KEYPAIR` | faucet mint authority + crank fee payer | base58 secret **or** 64-byte JSON array |
+| `DRIP_KEYPAIR` | devnet SOL drip fee payer | optional; falls back to `SOLANA_KEYPAIR` |
+| `UPSTASH_REDIS_REST_URL` | wall, cheers, nudge log, drip log | `https://<db>.upstash.io` |
+| `UPSTASH_REDIS_REST_TOKEN` | same | the **REST** token, not the database password |
+
+Local dev keeps using files: `SOLANA_KEYPAIR_PATH` / `DRIP_KEYPAIR_PATH` instead of the two `*_KEYPAIR`
+values, and `.data/pact.json` instead of Upstash. Both are only fallbacks — on Vercel the file path
+fails and `*_KEYPAIR` must be set.
+
+### Upstash setup
+
+1. Create a Redis database in the Upstash console (a free one is enough), in a region near the functions.
+2. Copy **REST URL** and **REST TOKEN** from the database's *REST API* panel.
+3. Add them as `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` in Vercel, then redeploy — env
+   changes only apply to a new deployment.
+4. Nothing to migrate: the store creates its keys on first write. The layout is
+   `pact:meta:<pact>`, `pact:profiles:<pact>`, `pact:cheers:<pact>`, `pact:notes:<pact>:<waiver>`,
+   `pact:nudge:<pact>:<to>` and, for the drip, `drip:addr:<address>`, `drip:log`, `drip:ip:<ip>`.
+
+If the pair is missing on Vercel, every social route answers `503` with a message naming the two
+variables — not an empty 500.
+
+### Add the domain to the Pollar dashboard
+
+1. Vercel → Project → Settings → Domains: add the production domain and wait for it to verify.
+2. Pollar dashboard → the app (same publishable key as `NEXT_PUBLIC_POLLAR_PUBLISHABLE_KEY`) → add the
+   production domain under allowed origins/domains, e.g. `pact-inky-six.vercel.app` plus any custom
+   domain. Also add the preview pattern if preview deploys should log in.
+3. Pollar → the app's token settings → make sure the mock USDC mint above is enabled, or the sponsored
+   transfer into the inbox has nowhere to go.
+4. Redeploy after rotating keys so the browser picks up a new publishable key.
+
+### Triggering the crank
+
+`POST /api/crank` is bounded: one call does at most 4 instructions or ~25 s of work and returns
+`{ ok, steps, truncated }`. `truncated: true` means work is left, so call it again. Two ways to drive it:
+
+- **Vercel Cron** — add a `crons` entry in `apps/web/vercel.json` pointing at `/api/crank` once you know
+  the pact addresses to advance (the route needs `{ "pact": "<address>" }` in the body, so a plain GET
+  cron needs its own endpoint; this repo ships **no** schedule).
+- **Locally:** `pnpm devnet:crank` runs the same `crankPact()` in a loop until the pact settles.
+
+### Known limits of this deployment
+
+- Every route is devnet-only on purpose; the faucet and crank refuse a mainnet genesis hash even if
+  `CLUSTER` says devnet.
+- The drip's once-per-address guarantee is atomic (`SET NX`). The per-IP and daily caps are counters and
+  can be exceeded by a few under a simultaneous burst.
+- Social writes still trust the wallet address the client sends (see limitations below); hosting does
+  not change that.
+- Serverless function duration caps the crank; long pacts need repeated calls, not one long run.
+
 ## The app
 
 ```bash
@@ -188,13 +259,17 @@ or a body face that is not Inter, and a wordmark that is not square.
 does whatever is due — `start_pact`, `accrue_yield` (always once more at term end, because
 `finalize_pact` does not accrue), `finalize_pact`, then `claim_matured` for every funded member. None of
 those instructions need a member signature, so the crank only pays fees. The same function backs
-`POST /api/crank` (body `{ "pact": "<address>", "accrualGapSecs": 10 }`) and `pnpm devnet:crank`.
+`POST /api/crank` (body `{ "pact": "<address>", "accrualGapSecs": 10 }`) and `pnpm devnet:crank`. On a
+serverless deploy each pass is bounded — 4 instructions or ~25 s, whichever comes first — and returns
+`truncated: true` when there is work left, so the next invocation continues where it stopped.
 
 Waiver expiry needs no instruction — `vote_waiver` rejects late votes — so the crank reports
 `expiredWaivers` and leaves them alone, and the voter card stops offering them.
 
-The social layer is off-chain only: a JSON store (`.data/pact.json`, gitignored, atomic writes) behind
-`/api/pacts/[pact]` (title/emoji, display names, wall), `/cheers`, `/nudge` and `/waiver-notes`.
+The social layer is off-chain only: `apps/web/lib/social/store.ts` behind `/api/pacts/[pact]`
+(title/emoji, display names, wall), `/cheers`, `/nudge` and `/waiver-notes`. It keeps the same shapes in
+two places — Upstash Redis when `UPSTASH_REDIS_REST_URL`/`TOKEN` are set, else a local JSON file
+(`.data/pact.json`, gitignored, atomic writes) — so `pnpm dev` and a Vercel deploy run the same code.
 Writes are authorised by on-chain membership of the wallet address the client sends; no wallet
 signature is verified server-side. That is listed as a limitation below.
 

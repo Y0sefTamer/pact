@@ -6,11 +6,11 @@
 // authorised by an on-chain signature (AGENTS 4.6, Q4 of the spike).
 import type { Address } from "@solana/kit";
 import { createRpc, loadPact, type PactSnapshot } from "@/lib/pact/read";
-import { RPC_URL } from "@/lib/pact/config";
+import { serverRpcUrl } from "@/lib/server/rpc";
 
 export const ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
-export const rpc = createRpc(RPC_URL);
+export const rpc = createRpc(serverRpcUrl());
 
 export async function loadSnapshot(pact: string): Promise<PactSnapshot | null> {
   if (!ADDRESS_RE.test(pact)) return null;

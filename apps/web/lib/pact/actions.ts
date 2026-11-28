@@ -237,6 +237,7 @@ export async function ensureTokenAccount(
   ctx: WalletContext,
   owner: Address,
   mint: Address,
+  options: SendOptions = {},
 ): Promise<Address> {
   const [ata] = await findAssociatedTokenPda({ owner, mint, tokenProgram: TOKEN_PROGRAM_ADDRESS });
   const { fetchMaybeToken } = await import("@solana-program/token");
@@ -247,12 +248,25 @@ export async function ensureTokenAccount(
     owner,
     mint,
   });
-  await sendInstructions(ctx, [instruction]);
+  await sendInstructions(ctx, [instruction], options);
   return ata;
 }
 
+export interface SendOptions {
+  /**
+   * How long to wait for confirmation before giving up. The UI keeps the
+   * default (a member is watching); the serverless crank shortens it so one
+   * request stays inside its function budget.
+   */
+  confirmTimeoutMs?: number;
+}
+
 /** Builds, signs (wallet or keypair) and confirms one transaction. */
-export async function sendInstructions(ctx: WalletContext, instructions: Instruction[]): Promise<string> {
+export async function sendInstructions(
+  ctx: WalletContext,
+  instructions: Instruction[],
+  options: SendOptions = {},
+): Promise<string> {
   const feePayer = ctx.feePayer ?? ctx.signer;
   const { value: blockhash } = await withRetry(() => ctx.rpc.getLatestBlockhash({ commitment: "confirmed" }).send());
   const message = pipe(
@@ -267,7 +281,7 @@ export async function sendInstructions(ctx: WalletContext, instructions: Instruc
   const signature = await withRetry(() =>
     ctx.rpc.sendTransaction(wire, { encoding: "base64", preflightCommitment: "confirmed" }).send(),
   );
-  await waitForConfirmation(ctx.rpc, signature);
+  await waitForConfirmation(ctx.rpc, signature, options.confirmTimeoutMs);
   return signature;
 }
 
