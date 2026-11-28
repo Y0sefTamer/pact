@@ -1,7 +1,7 @@
 // Screenshot a route at the two viewports the brand spec is judged at.
 //
 //   node scripts/shot.mjs /design /new
-//   SHOT_BASE=http://127.0.0.1:3000 SHOT_DIR=../../.tmp/shots node scripts/shot.mjs /
+//   SHOT_BASE=http://localhost:3000 SHOT_DIR=../../.tmp/shots node scripts/shot.mjs /
 //
 // Writes `.tmp/shots/<slug>-390.png` and `<slug>-1280.png` (repo root by default).
 // Chromium lives in the repo-level `.tmp/playwright` cache, so no download is needed.
@@ -15,7 +15,7 @@ const repoRoot = path.resolve(here, "../../..");
 process.env.PLAYWRIGHT_BROWSERS_PATH ||= path.join(repoRoot, ".tmp/playwright");
 const { chromium } = await import("playwright");
 
-const base = (process.env.SHOT_BASE ?? "http://127.0.0.1:3000").replace(/\/$/, "");
+const base = (process.env.SHOT_BASE ?? "http://localhost:3000").replace(/\/$/, "");
 const outDir = path.resolve(here, process.env.SHOT_DIR ?? "../../../.tmp/shots");
 const routes = process.argv.slice(2).filter((arg) => arg.startsWith("/"));
 const views = [

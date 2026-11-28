@@ -1,12 +1,18 @@
 "use client";
 
-// Account + Pollar bar. Two connectors, on purpose (AGENTS 4.6, rung 3):
-//  - Wallet Standard (Phantom/Solflare) signs the Pact program calls.
-//  - Pollar is the seedless onboarding path and the sponsored transfer into a
-//    member's inbox.
+// One account bar for the whole app (AGENTS 4.6, rung 3).
 //
-// Visible copy stays consumer-friendly: "sign in", never "connect wallet".
+// Two connectors, on purpose:
+//  - Wallet Standard (Phantom/Solflare/…) signs the Pact program calls: join,
+//    leave early and votes.
+//  - Pollar's email login is the seedless onboarding path and the sponsored
+//    transfer into a member's inbox.
+//
+// Presentation only: signed out it is ONE "Sign in" button that opens a sheet
+// with both options spelled out; signed in it is ONE row. The copy never claims
+// a wallet is unnecessary for actions that need a signature.
 
+import { useEffect, useState, type ReactNode } from "react";
 import { usePollar } from "@pollar/react";
 import { useHydrated } from "@/lib/use-clock";
 import { useWallet } from "@/lib/solana/wallet";
@@ -15,74 +21,231 @@ import { Button } from "./ui";
 
 const pollarEnabled = Boolean(process.env.NEXT_PUBLIC_POLLAR_PUBLISHABLE_KEY);
 
+type Identity = { kind: "wallet" | "email"; address: string };
+
+type AccountOption = {
+  key: string;
+  label: string;
+  onSelect: () => void | Promise<void>;
+};
+
+/** Mounts Pollar only in the browser, so the SSR pass never constructs it. */
 export function WalletBar() {
+  const mounted = useHydrated();
+  return mounted && pollarEnabled ? <WalletBarWithEmail /> : <WalletBarWithWallet />;
+}
+
+function WalletBarWithWallet() {
   const { status, address, wallets, connect, disconnect } = useWallet();
-  const ready = status === "connected" && address;
+  return (
+    <AccountBar
+      status={status}
+      identity={address ? { kind: "wallet", address } : null}
+      wallets={wallets.map((wallet) => ({ key: wallet.name, label: wallet.name, onSelect: () => void connect(wallet) }))}
+      onSignOut={() => void disconnect()}
+      email={null}
+    />
+  );
+}
+
+function WalletBarWithEmail() {
+  const { status, address, wallets, connect, disconnect } = useWallet();
+  const pollar = usePollar();
+  const solana = pollar.wallets.find((wallet) => wallet.chain === "SOLANA");
+
+  const identity: Identity | null = address
+    ? { kind: "wallet", address }
+    : pollar.isAuthenticated && solana
+      ? { kind: "email", address: solana.address }
+      : null;
+
+  async function signOut() {
+    if (address) await disconnect();
+    if (pollar.isAuthenticated) await pollar.logout();
+  }
+
+  const email: AccountOption = {
+    key: "email",
+    label: "Continue with email",
+    onSelect: () => void pollar.login({ provider: "google" }),
+  };
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3 rounded-2xl border border-hairline bg-white px-4 py-3">
-        <div className="min-w-0">
-          <div className="eyebrow text-[11px] text-muted">Your account</div>
-          <div className="mt-1 truncate text-sm font-semibold text-ink">
-            {ready
-              ? shortAddress(address!)
-              : status === "reconnecting" || status === "pending"
-                ? "Signing in…"
-                : "Not signed in"}
-          </div>
-        </div>
-        {ready ? (
-          <Button variant="ghost" size="sm" onClick={() => void disconnect()}>
-            Sign out
-          </Button>
-        ) : wallets.length > 0 ? (
-          <div className="flex flex-wrap justify-end gap-2">
-            {wallets.map((wallet) => (
-              <Button key={wallet.name} variant="secondary" size="sm" onClick={() => void connect(wallet)}>
-                Sign in with {wallet.name}
-              </Button>
-            ))}
-          </div>
-        ) : (
-          <span className="text-right text-xs leading-snug text-muted">
-            No wallet in this browser yet. You can still sign in below.
-          </span>
-        )}
+    <AccountBar
+      status={status}
+      identity={identity}
+      wallets={wallets.map((wallet) => ({ key: wallet.name, label: wallet.name, onSelect: () => void connect(wallet) }))}
+      email={email}
+      onSignOut={() => void signOut()}
+      checkingEmail={pollar.isAuthenticated && !pollar.verified}
+    />
+  );
+}
+
+function AccountBar({
+  status,
+  identity,
+  wallets,
+  email,
+  onSignOut,
+  checkingEmail = false,
+}: {
+  status: ReturnType<typeof useWallet>["status"];
+  identity: Identity | null;
+  wallets: AccountOption[];
+  email: AccountOption | null;
+  onSignOut: () => void;
+  checkingEmail?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  // `pending` is the kit's idle/undiscovered state, not an attempt in flight.
+  const connecting = status === "connecting" || status === "reconnecting" || status === "disconnecting";
+
+  if (identity) {
+    return (
+      <div className="flex items-center gap-3 rounded-xl border border-hairline bg-white px-4 py-2.5">
+        <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-yield" />
+        <span className="eyebrow shrink-0 text-[10px] text-muted">
+          {identity.kind === "email" ? "Email" : "Wallet"}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold tabular-nums text-ink">
+          {shortAddress(identity.address)}
+        </span>
+        {checkingEmail ? <span className="eyebrow text-[10px] text-muted">Checking…</span> : null}
+        <Button variant="ghost" size="sm" onClick={onSignOut}>
+          Sign out
+        </Button>
       </div>
-      <PollarSlot />
+    );
+  }
+
+  return (
+    <>
+      <div className="flex items-center gap-3 rounded-xl border border-hairline bg-white px-4 py-2.5">
+        <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-hairline" />
+        <span className="min-w-0 flex-1 truncate text-sm text-body-soft">
+          {connecting ? "Signing in…" : "Not signed in"}
+        </span>
+        <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
+          Sign in
+        </Button>
+      </div>
+      {open ? (
+        <SignInSheet email={email} wallets={wallets} onClose={() => setOpen(false)} />
+      ) : null}
+    </>
+  );
+}
+
+/** Bottom sheet on a phone, centred dialog on a wide screen. */
+function SignInSheet({
+  email,
+  wallets,
+  onClose,
+}: {
+  email: AccountOption | null;
+  wallets: AccountOption[];
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/60 sm:items-center sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="signin-title"
+        onClick={(event) => event.stopPropagation()}
+        className="w-full max-w-md rounded-t-2xl border border-hairline bg-white p-5 sm:rounded-2xl"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="eyebrow text-[11px] text-muted">Account</p>
+            <h2 id="signin-title" className="display mt-2 text-[26px] text-ink">
+              Sign in to Pact
+            </h2>
+          </div>
+          <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close">
+            Close
+          </Button>
+        </div>
+
+        <div className="mt-5 flex flex-col gap-3">
+          {email ? (
+            <OptionCard
+              title="Continue with email"
+              helper="For onboarding, adding money and sending it to a friend. Nothing to install."
+              action={email.label}
+              onSelect={email.onSelect}
+              primary
+            />
+          ) : null}
+          <OptionCard
+            title="Use a wallet"
+            helper="Phantom, Solflare or any supported browser wallet. Signs joining, leaving early and group votes."
+            action={wallets.length > 0 ? null : "No browser wallet found"}
+            onSelect={null}
+          >
+            {wallets.length > 0 ? (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {wallets.map((wallet) => (
+                  <Button key={wallet.key} variant="secondary" size="sm" onClick={() => void wallet.onSelect()}>
+                    {wallet.label}
+                  </Button>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-3 text-sm leading-relaxed text-body-soft">
+                Install a wallet to join a pact, leave early or vote. Email alone cannot sign those actions.
+              </p>
+            )}
+          </OptionCard>
+        </div>
+
+        <p className="mt-4 text-xs leading-relaxed text-muted">
+          Email gets you in and moves money. Joining, leaving early and votes are signed by a wallet.
+        </p>
+      </div>
     </div>
   );
 }
 
-/** Pollar only mounts in the browser, so the SSR pass never constructs it. */
-function PollarSlot() {
-  const mounted = useHydrated();
-  return mounted && pollarEnabled ? <PollarRow /> : null;
-}
-
-function PollarRow() {
-  const { isAuthenticated, verified, wallets, login, logout } = usePollar();
-  const solana = wallets.find((wallet) => wallet.chain === "SOLANA");
-
+function OptionCard({
+  title,
+  helper,
+  action,
+  onSelect,
+  primary = false,
+  children,
+}: {
+  title: string;
+  helper: string;
+  action: string | null;
+  onSelect: (() => void | Promise<void>) | null;
+  primary?: boolean;
+  children?: ReactNode;
+}) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-2xl border border-hairline bg-alabaster px-4 py-3">
-      <div className="min-w-0">
-        <div className="eyebrow text-[11px] text-muted">Pollar</div>
-        <div className="mt-1 truncate text-sm font-semibold text-ink">
-          {isAuthenticated && solana ? shortAddress(solana.address) : "Not signed in"}
+    <div className={`rounded-2xl border p-4 ${primary ? "border-hairline bg-alabaster" : "border-hairline bg-white"}`}>
+      <p className="text-base font-semibold text-ink">{title}</p>
+      <p className="mt-1 text-sm leading-relaxed text-body-soft">{helper}</p>
+      {action && onSelect ? (
+        <div className="mt-3">
+          <Button variant={primary ? "primary" : "secondary"} size="sm" onClick={() => void onSelect()}>
+            {action}
+          </Button>
         </div>
-      </div>
-      {isAuthenticated ? (
-        <Button variant="ghost" size="sm" onClick={() => logout()}>
-          Sign out
-        </Button>
-      ) : (
-        <Button variant="secondary" size="sm" onClick={() => login({ provider: "google" })}>
-          Sign in with Google
-        </Button>
-      )}
-      {isAuthenticated && !verified ? <span className="text-xs text-muted">Checking session…</span> : null}
+      ) : null}
+      {children}
     </div>
   );
 }

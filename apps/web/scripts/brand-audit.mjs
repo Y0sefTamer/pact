@@ -17,7 +17,7 @@ const repoRoot = path.resolve(here, "../../..");
 process.env.PLAYWRIGHT_BROWSERS_PATH ||= path.join(repoRoot, ".tmp/playwright");
 const { chromium } = await import("playwright");
 
-const base = (process.env.SHOT_BASE ?? "http://127.0.0.1:3000").replace(/\/$/, "");
+const base = (process.env.SHOT_BASE ?? "http://localhost:3000").replace(/\/$/, "");
 const routes = process.argv.slice(2).filter((arg) => arg.startsWith("/"));
 const views = [
   { name: "390", width: 390, height: 844 },
@@ -127,6 +127,11 @@ for (const view of views) {
   for (const route of routes) {
     await page.goto(`${base}${route}`, { waitUntil: "networkidle", timeout: 45_000 });
     await page.evaluate(() => document.fonts.ready);
+    // Optional: reveal a state that only exists after an interaction.
+    if (process.env.CLICK_TEXT) {
+      await page.getByRole("button", { name: new RegExp(process.env.CLICK_TEXT) }).first().click();
+      await page.waitForTimeout(600);
+    }
     const result = await page.evaluate(audit);
     failures += result.total;
     console.log(`${result.total === 0 ? "PASS" : "FAIL"} ${route} @${view.name}`);
