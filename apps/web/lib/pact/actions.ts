@@ -17,6 +17,7 @@ import {
   type TransactionSigner,
 } from "@solana/kit";
 import {
+  findInboxPda,
   findMemberPda,
   findPactPda,
   getClaimMaturedInstructionAsync,
@@ -30,9 +31,11 @@ import {
 import {
   findAssociatedTokenPda,
   getCreateAssociatedTokenIdempotentInstructionAsync,
+  getTransferCheckedInstruction,
   TOKEN_PROGRAM_ADDRESS,
 } from "@solana-program/token";
 import type { Address } from "@solana/kit";
+import { USDC_DECIMALS } from "./config.ts";
 import { createPactArgs, type TemplatePreset } from "./templates.ts";
 import { loadConfig, type Rpc } from "./read.ts";
 
@@ -75,6 +78,33 @@ export async function joinPact(ctx: WalletContext, pact: Address, mint: Address)
     mint,
   });
   return { signature: await send(ctx, [instruction]) };
+}
+
+/**
+ * The funded-member path: move USDC from the member's wallet into their inbox
+ * and reconcile it in the same transaction (the program credits the inbox
+ * balance that the transfer just filled). One wallet signature, one confirmation.
+ */
+export async function depositToInbox(
+  ctx: WalletContext,
+  pact: Address,
+  owner: Address,
+  mint: Address,
+  amount: bigint,
+): Promise<SentTransaction> {
+  const member = await memberAddress(pact, owner);
+  const [inbox] = await findInboxPda({ member });
+  const [source] = await findAssociatedTokenPda({ owner, mint, tokenProgram: TOKEN_PROGRAM_ADDRESS });
+  const transfer = getTransferCheckedInstruction({
+    source,
+    mint,
+    destination: inbox,
+    authority: ctx.signer,
+    amount,
+    decimals: USDC_DECIMALS,
+  });
+  const reconcile = await getReconcileDepositInstructionAsync({ pact, member, mint });
+  return { signature: await send(ctx, [transfer, reconcile]) };
 }
 
 /** reconcile_deposit: permissionless - moves the inbox balance into the vault. */

@@ -90,6 +90,8 @@ export interface WaiverView {
   expired: boolean;
   /** What the requester would take home if this passes. */
   requesterPayout: bigint;
+  requesterPrincipal: bigint;
+  requesterInterest: bigint;
   /** The viewer's own bonus cost if they support it. */
   costToViewer: bigint;
   /** 0..100 of the weight needed for quorum. */
@@ -216,6 +218,8 @@ export async function loadPact(rpc: Rpc, pactAddress: Address, viewer: Address |
         executed: waiver.executed,
         expired: Number(waiver.expiresAt) <= now,
         requesterPayout,
+        requesterPrincipal: requester?.principal ?? 0n,
+        requesterInterest: requester?.interest ?? 0n,
         costToViewer,
         progressPercent:
           waiver.eligibleWeight > 0n ? Math.round(Number((waiver.yesWeight * 100n) / waiver.eligibleWeight)) : 0,

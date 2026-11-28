@@ -9,16 +9,16 @@ import { createClient } from "@solana/kit";
 import { useConnect, useConnectedWallet, useDisconnect, useWalletStatus, useWallets } from "@solana/kit-plugin-wallet/react";
 import { walletSigner, type ClientWithWallet } from "@solana/kit-plugin-wallet";
 import { PollarProvider } from "@pollar/react";
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { useHydrated } from "@/lib/use-clock";
 
 const SolanaContext = createContext<ClientWithWallet | null>(null);
 
+// Built once at module scope: the wallet plugin is SSR-safe, and creating it
+// during render trips Next's prerender guard on unstable time reads.
+const client = createClient().use(walletSigner({ chain: "solana:devnet" } as never)) as ClientWithWallet;
+
 export function Providers({ children }: { children: ReactNode }) {
-  const client = useMemo(
-    () => createClient().use(walletSigner({ chain: "solana:devnet" } as never)) as ClientWithWallet,
-    [],
-  );
   const apiKey = process.env.NEXT_PUBLIC_POLLAR_PUBLISHABLE_KEY;
   // PollarClient touches browser storage in its constructor, so it can only be
   // mounted after hydration (and its `Date.now()` would poison the prerender).
