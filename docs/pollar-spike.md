@@ -36,6 +36,55 @@ Devnet objects created for the spike (both public):
 signed by a Wallet Standard wallet (Phantom/Solflare). Pollar stays for onboarding, funding and
 transfers. That is **fallback rung 3** in `AGENTS.md` 4.6.
 
+#### Q1 re-test — 2026-11-28
+
+Goal: check whether the 2026-11-26 conclusion is stale, now that the app ships a Pollar provider.
+Re-checked the installed `@pollar/core` / `@pollar/react` **0.12.0** (latest stable on npm) and the
+newest prerelease **0.12.1-rc.31**, plus one live SDK call.
+
+**Answer: unchanged. The internal-custody Solana wallet still cannot sign an arbitrary transaction.**
+
+Every Solana method on `PollarClient` and what it accepts:
+
+| Method | Input | Works for internal custody? |
+|---|---|---|
+| `sendPayment({chain:"SOLANA", destination, amount, mint?})` | Fixed payment fields | Yes, **payment only** (Q2) |
+| `buildAndSignAndSubmitTx(operation, params)` / `runTx` | `{chain:"SOLANA", operation:"payment", params:{destination, amount, mint?}}` | Yes, **`operation` is the constant `"payment"`** in the typed schema |
+| `buildTx(operation, params)` | Same payment body | No — Solana branch is external-wallet only |
+| `submitTx(signedXdr)` / `signTx(unsignedXdr)` / `signAndSubmitTx(unsignedXdr)` | **Stellar XDR**, not a Solana transaction | No — Stellar-shaped |
+| `signSolanaTransaction(base64)` | A serialized Solana transaction | **No — external Wallet Standard wallets only** |
+| `signRampLeg`, `cosign`, `submitRequirementForm`, … | Ramp / Turnkey / KYC | No |
+
+The `/tx/sign` endpoint (the one place custody signs server-side, unattended) takes `unsignedXdr` —
+Stellar only. There is no Solana equivalent: the only Solana write bodies in the API are
+`operation:"payment"` (`/tx/build-sign-submit`, `/tx/build`) and `/wallet/solana/transfer`
+(`to`, `amount`, `mint`). None of them accepts instruction data, a program ID, an account list or a
+serialized transaction, so `create_pact` / `join_pact` / `early_exit` / `request_waiver` /
+`vote_waiver` cannot be expressed.
+
+**Live probe.** A real non-payment transaction (one Memo-program instruction, base64 wire, 248
+chars, built with `@solana/kit`) handed to the shipped SDK:
+
+```
+session wallet type: none (not signed in)
+signing-ish methods: … buildAndSignAndSubmitTx, buildTx, sendPayment,
+                      signAndSubmitTx, signSolanaTransaction, signTx, submitTx
+Q1 RETEST RESULT: THROW
+message: "Wallet \"none\" cannot sign a Solana transaction."
+```
+
+That throw comes from `signSolanaTransaction()`, before any network call:
+`if (!adapter?.signSolanaTransaction) throw …`. `_walletAdapter` is assigned only for
+`session.wallet.type === "external"` adapters, so an internal-custody session takes the same branch
+and the same message. The API itself is reachable (unauthenticated
+`POST /v3/tx/build-sign-submit` → `401 API_KEY_NOT_FOUND`, i.e. auth is checked before the body).
+
+**What this re-test could not do:** sign in as an internal-custody user. Login is Google OAuth or an
+emailed one-time code (`POST /v3/auth/email` returns no dev code), and neither is available in this
+non-interactive environment, so the `join_pact` attempt was **not** run. Everything above is either
+read from the shipped OpenAPI types or executed against the shipped SDK; the remaining gap is only a
+live confirmation on a real internal session.
+
 ### 2. Can a sponsored transfer target a PDA token account, with our mint enabled in the Pollar app?
 
 **Yes — with one important semantic.** `sendPayment({ chain: 'SOLANA', destination })` treats
