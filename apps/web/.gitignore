@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Off-chain social data (Batch 7): a dev stand-in for a database, never committed
+/.data/
