@@ -25,7 +25,7 @@ import { memberPdaFor, type Rpc } from "@/lib/pact/read";
 import { RulesCard } from "@/components/rules-card";
 import { PactWall } from "@/components/pact-wall";
 import { Countdown } from "@/components/countdown";
-import { Button, Card, Empty, Pill, Progress, SectionTitle, Stat, StatusBanner, type Status } from "@/components/ui";
+import { Button, Card, Empty, ProgressBar, SectionTitle, Stat, StatusBadge, TxState, type TxStatus } from "@/components/ui";
 
 const OPEN = 0;
 const ACTIVE = 1;
@@ -39,7 +39,7 @@ const CLAIMED = 4;
 export function PactScreen({ address }: { address: string }) {
   const { address: wallet, signer } = useWallet();
   const { rpc, snapshot, loading, error, refresh } = usePact(address, wallet);
-  const [status, setStatus] = useState<Status>(null);
+  const [status, setStatus] = useState<TxStatus>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const now = useNow();
 
@@ -96,7 +96,7 @@ export function PactScreen({ address }: { address: string }) {
             {formatUsdc(pact.minDeposit)} each · {plural(pact.memberCount, "member")} of {pact.maxMembers}
           </p>
         </div>
-        <Pill>{phase}</Pill>
+        <StatusBadge>{phase}</StatusBadge>
       </div>
 
       {pact.status === OPEN ? (
@@ -106,7 +106,7 @@ export function PactScreen({ address }: { address: string }) {
             <Countdown to={pact.startTs} className="figure text-2xl text-ink" />
           </div>
           <div className="mt-4">
-            <Progress percent={startProgress} label="Deposits in" />
+            <ProgressBar percent={startProgress} label="Deposits in" />
             <div className="mt-2 flex items-baseline justify-between gap-3 text-xs">
               <span className="text-muted">Deposits in</span>
               <span className="font-semibold text-ink">
@@ -227,7 +227,7 @@ export function PactScreen({ address }: { address: string }) {
         completionBps={pact.completionBps}
       />
 
-      <StatusBanner status={status} />
+      <TxState status={status} />
 
       <p className="text-center text-xs text-muted-quiet">
         Pact {address.slice(0, 4)}…{address.slice(-4)} · devnet
@@ -258,7 +258,7 @@ function FundCard({
   ctx: Ctx;
   refresh: () => Promise<void>;
   run: Run;
-  setStatus: (status: Status) => void;
+  setStatus: (status: TxStatus) => void;
 }) {
   const [note, setNote] = useState<string | null>(null);
   const hydrated = useHydrated();
@@ -653,7 +653,7 @@ function WaiverCard({
         bonus. Every stayer shares that cost.
       </div>
       <div className="mt-4">
-        <Progress percent={waiver.progressPercent} tone="dark" label="Support so far" />
+        <ProgressBar percent={waiver.progressPercent} tone="dark" label="Support so far" />
         <p className="mt-2 text-xs text-muted-quiet">
           {waiver.quorumPercent}% needed, {waiver.progressPercent}% so far
         </p>
@@ -661,7 +661,7 @@ function WaiverCard({
       <div className="mt-4 flex gap-2">
         <Button
           size="sm"
-          variant="approve-dark"
+          variant="support"
           loading={busy === "vote"}
           onClick={onSupport}
           className="flex-1"
@@ -688,7 +688,7 @@ function MembersCard({
   viewer: string | null;
   open: boolean;
 }) {
-  const [status, setStatus] = useState<Status>(null);
+  const [status, setStatus] = useState<TxStatus>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   async function nudge(to: string) {
@@ -732,7 +732,7 @@ function MembersCard({
           </li>
         ))}
       </ul>
-      <StatusBanner status={status} />
+      <TxState status={status} />
     </Card>
   );
 }

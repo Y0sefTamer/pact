@@ -9,13 +9,13 @@ import { humanizeError } from "@/lib/pact/errors";
 import { formatUsdc } from "@/lib/pact/format";
 import { TEMPLATES, visibleTemplates, type TemplatePreset } from "@/lib/pact/templates";
 import { useWallet } from "@/lib/solana/wallet";
-import { Button, Card, SectionTitle, StatusBanner, type Status } from "@/components/ui";
+import { Button, Card, SectionTitle, TxState, type TxStatus } from "@/components/ui";
 
 export function NewPact({ showDemo }: { showDemo: boolean }) {
   const router = useRouter();
   const { address, signer } = useWallet();
   const [selected, setSelected] = useState<TemplatePreset | null>(null);
-  const [status, setStatus] = useState<Status>(null);
+  const [status, setStatus] = useState<TxStatus>(null);
   const [busy, setBusy] = useState(false);
 
   const templates = showDemo ? TEMPLATES : visibleTemplates();
@@ -100,7 +100,7 @@ export function NewPact({ showDemo }: { showDemo: boolean }) {
       <Button onClick={() => void handleCreate()} disabled={!selected || !address || busy} loading={busy}>
         {busy ? "Creating…" : "Create the pact"}
       </Button>
-      <StatusBanner status={status} />
+      <TxState status={status} />
     </div>
   );
 }

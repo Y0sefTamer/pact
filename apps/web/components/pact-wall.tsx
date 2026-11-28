@@ -3,7 +3,7 @@
 // The Pact Wall: cheers live off-chain (AGENTS 4.7) and are optimistic.
 import { useEffect, useState } from "react";
 import { shortAddress } from "@/lib/pact/format";
-import { Button, Card, SectionTitle, StatusBanner, type Status } from "./ui";
+import { Button, Card, SectionTitle, TxState, type TxStatus } from "./ui";
 
 interface Cheer {
   from: string;
@@ -15,7 +15,7 @@ export function PactWall({ pact, from, names }: { pact: string; from: string | n
   const [cheers, setCheers] = useState<Cheer[]>([]);
   const [profiles, setProfiles] = useState<Record<string, string>>({});
   const [text, setText] = useState("");
-  const [status, setStatus] = useState<Status>(null);
+  const [status, setStatus] = useState<TxStatus>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -101,7 +101,7 @@ export function PactWall({ pact, from, names }: { pact: string; from: string | n
           </Button>
         </div>
       ) : null}
-      <StatusBanner status={status} />
+      <TxState status={status} />
     </Card>
   );
 }
