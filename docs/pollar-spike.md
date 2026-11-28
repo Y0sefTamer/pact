@@ -128,6 +128,39 @@ must still be authorized by an on-chain signature or a signed message.
 
 ---
 
+## External wallet fee sponsorship
+
+Checked 2026-11-28, after the Pollar team said an external wallet (Phantom/Solflare/Backpack)
+"can sign any transaction, and the app can still sponsor the fee". Both halves are true, but not of
+the same transaction: `signSolanaTransaction` signs *any* serialized transaction **locally**, while
+Pollar's sponsor signature is only added to a transaction **Pollar itself built**. Verified against
+`@pollar/core` 0.12.0 (latest stable) and 0.12.1-rc.31.
+
+| Endpoint / method | Input it accepts | Can it carry one of our instructions? |
+|---|---|---|
+| `POST /tx/build` (SOLANA) | `{chain:"SOLANA", operation:"payment", params:{destination, amount, mint?}, idempotencyKey}` | No — `operation` is the constant `"payment"` |
+| `POST /tx/build-sign-submit` (SOLANA) | same payment body | No |
+| `POST /tx/submit` (SOLANA) | `{chain:"SOLANA", signedTransaction, idempotencyKey}` | No — it is documented as "the transaction `/v2/tx/build` returned, signed by the external wallet, with the build's `idempotencyKey`; custody adds the sponsor signature when the token is sponsored" |
+| `POST /wallet/solana/transfer` | `{to, amount, mint?}` | No |
+| `POST /swap/build` (SOLANA) | quote + provider; server builds the unsigned v0 tx, "when `sponsored`, the app's GAS wallet pays the fee and signs last, at submit" | No — the server builds its own transaction |
+| `POST /cards/funding` (SOLANA) | server-built `pendingSignature.solana` | No |
+| adapter `signSolanaTransaction(Uint8Array, chain?)` | any serialized transaction | Signs locally only — returns bytes, never submits, never pays |
+| Stellar sponsor surface (`/tx/sign`, `/wallet/assets/trustline/build`, `/wallet/account/create/build`, `/wallet/signer/build`) | XDR / `change_trust` / `create_account` | Stellar only |
+
+**No request schema in either version accepts a fee payer, a sponsor flag or a co-sign request**:
+`sponsored` and `feePayer` appear only in *responses* (the external build returns `feePayer` and
+`sponsored` because the server chose the fee payer while building). There is no endpoint that adds a
+sponsor signature to a transaction the caller composed.
+
+**Consequence for Pact:** the five member-signed instructions stay signed by a Wallet Standard wallet
+and **paid for by the member's own wallet**. The fix for a fresh, zero-SOL Phantom is not sponsorship
+but a small drip: `POST /api/drip` sends 0.05 devnet SOL from the server wallet (once per wallet,
+5 per IP per hour, 100 per day, devnet-only, refused while the server wallet holds under 1 SOL).
+The honest unlock for Pollar-embedded signing is a **Solana allowlist of program IDs and
+instructions** on their side — until that exists, rung 3 stands.
+
+---
+
 ## Fallback rung in use (AGENTS.md 4.6)
 
 **Rung 3.**

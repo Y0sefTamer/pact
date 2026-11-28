@@ -156,6 +156,15 @@ sign arbitrary Anchor instructions. So program calls are signed by a Wallet Stan
 (Phantom/Solflare), while Pollar handles onboarding, wallet creation, funding and the transfer into a
 member's inbox account. Full evidence and the four spike answers: [docs/pollar-spike.md](docs/pollar-spike.md).
 
+Confirmed with the Pollar team on 2026-11-28: Pollar's embedded Solana wallets sign only the
+transactions Pollar builds (transfers, swaps, Earn positions, bridges). Pact's own instructions are
+signed by a Wallet Standard wallet and the network fee for them is paid by the member, not sponsored.
+To keep that from becoming a wall for a fresh wallet, the app ships a capped devnet SOL drip -
+`POST /api/drip` sends 0.05 SOL (once per wallet, 5 per IP per hour, 100 per day, devnet only, and
+only while our drip wallet holds at least 1 SOL), which removes the manual faucet step. A Solana
+allowlist of program IDs and instructions on Pollar's side is what would let embedded wallets sign
+these calls; until then rung 3 stands.
+
 ## Known limitations (Batch 7 state)
 
 - Mock yield source; boosted rate in Demo Sprint. A real deployment would use a lending adapter.
