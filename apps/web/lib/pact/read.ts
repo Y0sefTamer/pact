@@ -44,6 +44,7 @@ export interface PactView {
   status: PactStatus;
   startTs: number;
   termEnd: number;
+  lastAccrualTs: number;
   minDeposit: bigint;
   minMembers: number;
   maxMembers: number;
@@ -138,6 +139,7 @@ export async function loadPact(rpc: Rpc, pactAddress: Address, viewer: Address |
     status: account.status,
     startTs: Number(account.startTs),
     termEnd: Number(account.termEnd),
+    lastAccrualTs: Number(account.lastAccrualTs),
     minDeposit: account.minDeposit,
     minMembers: account.minMembers,
     maxMembers: account.maxMembers,

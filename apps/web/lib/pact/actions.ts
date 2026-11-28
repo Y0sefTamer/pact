@@ -65,7 +65,7 @@ export async function createPact(
     ...args,
   });
   const [pactAddress] = await findPactPda({ creator: ctx.signer.address, pactId: args.pactId });
-  const signature = await send(ctx, [instruction]);
+  const signature = await sendInstructions(ctx, [instruction]);
   return { signature, pactAddress };
 }
 
@@ -77,7 +77,7 @@ export async function joinPact(ctx: WalletContext, pact: Address, mint: Address)
     pact,
     mint,
   });
-  return { signature: await send(ctx, [instruction]) };
+  return { signature: await sendInstructions(ctx, [instruction]) };
 }
 
 /**
@@ -104,7 +104,7 @@ export async function depositToInbox(
     decimals: USDC_DECIMALS,
   });
   const reconcile = await getReconcileDepositInstructionAsync({ pact, member, mint });
-  return { signature: await send(ctx, [transfer, reconcile]) };
+  return { signature: await sendInstructions(ctx, [transfer, reconcile]) };
 }
 
 /** reconcile_deposit: permissionless - moves the inbox balance into the vault. */
@@ -116,7 +116,7 @@ export async function reconcileDeposit(
 ): Promise<SentTransaction> {
   const member = await memberAddress(pact, owner);
   const instruction = await getReconcileDepositInstructionAsync({ pact, member, mint });
-  return { signature: await send(ctx, [instruction]) };
+  return { signature: await sendInstructions(ctx, [instruction]) };
 }
 
 /** early_exit: refund before the start, forfeit-the-yield exit during the term. */
@@ -125,7 +125,7 @@ export async function earlyExit(
   pact: Address,
   mint: Address,
 ): Promise<SentTransaction> {
-  const destination = await ensureMemberTokenAccount(ctx, ctx.signer.address, mint);
+  const destination = await ensureTokenAccount(ctx, ctx.signer.address, mint);
   const member = await memberAddress(pact, ctx.signer.address);
   const instruction = await getEarlyExitInstructionAsync({
     memberOwner: ctx.signer,
@@ -135,7 +135,7 @@ export async function earlyExit(
     destination,
     mint,
   });
-  return { signature: await send(ctx, [instruction]) };
+  return { signature: await sendInstructions(ctx, [instruction]) };
 }
 
 /** request_waiver: `reason` is a tag; the free text stays in the browser. */
@@ -152,7 +152,7 @@ export async function requestWaiver(
     member,
     reason,
   });
-  return { signature: await send(ctx, [instruction]) };
+  return { signature: await sendInstructions(ctx, [instruction]) };
 }
 
 /**
@@ -166,7 +166,7 @@ export async function voteWaiver(
   requesterOwner: Address,
   mint: Address,
 ): Promise<SentTransaction> {
-  const destination = await ensureMemberTokenAccount(ctx, requesterOwner, mint);
+  const destination = await ensureTokenAccount(ctx, requesterOwner, mint);
   const requesterMember = await memberAddress(pact, requesterOwner);
   const instruction = await getVoteWaiverInstructionAsync({
     voter: ctx.signer,
@@ -176,7 +176,7 @@ export async function voteWaiver(
     destination,
     mint,
   });
-  return { signature: await send(ctx, [instruction]) };
+  return { signature: await sendInstructions(ctx, [instruction]) };
 }
 
 /** claim_matured: permissionless; anyone can settle a mature member. */
@@ -186,10 +186,10 @@ export async function claimMatured(
   owner: Address,
   mint: Address,
 ): Promise<SentTransaction> {
-  const destination = await ensureMemberTokenAccount(ctx, owner, mint);
+  const destination = await ensureTokenAccount(ctx, owner, mint);
   const member = await memberAddress(pact, owner);
   const instruction = await getClaimMaturedInstructionAsync({ pact, member, destination, mint });
-  return { signature: await send(ctx, [instruction]) };
+  return { signature: await sendInstructions(ctx, [instruction]) };
 }
 
 /** Reads the mint from Config; callers never hardcode it. */
@@ -205,7 +205,7 @@ async function memberAddress(pact: Address, owner: Address): Promise<Address> {
 }
 
 /** Creates the wallet's USDC account if it is missing; returns it either way. */
-async function ensureMemberTokenAccount(
+export async function ensureTokenAccount(
   ctx: WalletContext,
   owner: Address,
   mint: Address,
@@ -219,12 +219,12 @@ async function ensureMemberTokenAccount(
     owner,
     mint,
   });
-  await send(ctx, [instruction]);
+  await sendInstructions(ctx, [instruction]);
   return ata;
 }
 
 /** Builds, signs (wallet or keypair) and confirms one transaction. */
-async function send(ctx: WalletContext, instructions: Instruction[]): Promise<string> {
+export async function sendInstructions(ctx: WalletContext, instructions: Instruction[]): Promise<string> {
   const feePayer = ctx.feePayer ?? ctx.signer;
   const { value: blockhash } = await withRetry(() => ctx.rpc.getLatestBlockhash({ commitment: "confirmed" }).send());
   const message = pipe(

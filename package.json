@@ -12,7 +12,8 @@
     "devnet:seed": "node scripts/devnet/seed.ts",
     "devnet:check": "node scripts/devnet/check.ts",
     "devnet:lifecycle": "node scripts/devnet/lifecycle.ts",
-    "devnet:ui": "node scripts/devnet/ui-flow.ts"
+    "devnet:ui": "node scripts/devnet/ui-flow.ts",
+    "devnet:crank": "node scripts/devnet/crank.ts"
   },
   "devDependencies": {
     "@pact/client": "workspace:*",
