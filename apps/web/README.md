@@ -1,36 +1,57 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# apps/web — the Pact app
 
-## Getting Started
-
-First, run the development server:
+Next.js 16 App Router + TypeScript + Tailwind v4. Product, setup, deployment
+addresses, the Pollar boundary and the limitations all live in the root
+[`README.md`](../../README.md); the brand spec is [`docs/brand.md`](../../docs/brand.md).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local     # Pollar keys can stay placeholders for rung 3
+pnpm dev                       # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Run it from the repo root (`pnpm dev`) so the workspace links resolve.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Routes
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Route | What it is |
+|---|---|
+| `/` | Marketing landing. Static, no wallet. |
+| `/new` | Template picker → `create_pact`. Demo Sprint only with `?demo=1`. |
+| `/pact/[pact]` | Invite page, fund flow, dashboard, waiver voting, wall, rules. |
+| `/recap/[pact]` | Shareable recap, plus `opengraph-image` rendered by `next/og`. |
+| `/design` | Live reference for every primitive and every state, in light and dark. |
 
-## Learn More
+## Layout
 
-To learn more about Next.js, take a look at the following resources:
+```
+app/(shell)          the signed-in shell: top bar, account chips, footer
+app/(shell)/design   /design fixtures — dashboard, waiver, recap, account, drip
+components/ui.tsx    every brand primitive (button, money, card, badge, bar)
+components/          feature pieces: pact dashboard, pact wall, waiver, recap, leave early
+lib/pact/            framework-free chain layer: actions, read, crank, format, errors
+lib/social/          off-chain store hooks (names) for the client
+scripts/             shot.mjs, brand-audit.mjs, browser-qa.mjs, console/overflow checks
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Presentation rules that are easy to break by accident:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- crimson is the money/action colour, emerald is only positive interest or group
+  approval, status is never colour-only;
+- money always uses tabular figures, so a ticking value never shifts the layout;
+- the brand mark and step boxes are sharp (0 px), cards and inputs are 12–20 px;
+- literal hex values are allowed in exactly one file, the OG image
+  (Satori does not resolve CSS variables).
 
-## Deploy on Vercel
+## Checks
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+./node_modules/.bin/tsc --noEmit -p tsconfig.json
+./node_modules/.bin/eslint app components lib
+./node_modules/.bin/next build
+node scripts/browser-qa.mjs                         # needs a dev server on :3000
+node scripts/brand-audit.mjs /design /new /pact/<pact> /recap/<pact>
+node scripts/shot.mjs /design /recap/<pact>         # writes .tmp/shots/*.png
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The browser wallet status — what is automated and what still needs a human with
+Phantom — is [`docs/qa-browser-wallet.md`](../../docs/qa-browser-wallet.md).
