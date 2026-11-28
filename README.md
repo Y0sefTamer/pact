@@ -68,6 +68,7 @@ pnpm devnet:seed                              # Config + mock USDC + funded yiel
 pnpm devnet:check                             # create -> join -> reconcile with the generated client
 pnpm devnet:lifecycle                         # the same pact through start -> accrue -> finalize -> claim
 pnpm devnet:ui                                # the app's own action/read code, driven on devnet
+pnpm devnet:crank                             # permissionless crank: start -> accrue -> finalize -> claim
 ```
 
 `pnpm devnet:check` is the Batch 5 proof: it generates two throwaway member keypairs, creates a pact,
@@ -126,6 +127,27 @@ exactly the principal while the stayer's bonus grows from the forfeit, that the 
 done by hand; this environment has no browser wallet. Everything below the clicks is covered by
 `devnet:ui`.
 
+## Crank, wall and recap (Batch 7)
+
+`crankPact()` in `apps/web/lib/pact/crank.ts` is the keeper: one pass reads the pact and the clock and
+does whatever is due — `start_pact`, `accrue_yield` (always once more at term end, because
+`finalize_pact` does not accrue), `finalize_pact`, then `claim_matured` for every funded member. None
+of those instructions need a member signature, so the crank only pays fees. The same function backs
+`POST /api/crank` (body `{ "pact": "<address>" }`) and `pnpm devnet:crank`, which drives a Demo Sprint
+pact to settlement and asserts the completion pool, exact payouts, a drained vault and rounding dust.
+
+Waiver expiry needs no instruction — `vote_waiver` rejects late votes — so an expired request is
+reported by the crank (`expiredWaivers`) and left alone, and the voter card stops offering it.
+
+The social layer is off-chain only: a JSON store (`.data/pact.json`, gitignored, atomic writes) behind
+`/api/pacts/[pact]` (title/emoji + display names + wall), `/cheers`, `/nudge` and `/waiver-notes`.
+Writes are authorised by on-chain membership of the wallet address the client sends; no wallet
+signature is verified server-side, which is fine for a devnet demo and noted as a limitation.
+Nudges only reach unfunded members while the join window is open, once per recipient per day, with a
+fixed friendly message. The wall and a "Add $5 to the group bonus" backer button (a plain transfer to
+the reserve) live on the pact page, and `/recap/[pact]` renders the shareable recap with an
+`opengraph-image` rendered by `next/og`.
+
 ## Pollar integration (Batch 0 result)
 
 **Fallback rung 3** of `AGENTS.md` 4.6. Pollar's embedded Solana wallet signs transfers and lets the
@@ -133,3 +155,15 @@ app pay the fee (a sponsored transfer into a program PDA was proven on devnet), 
 sign arbitrary Anchor instructions. So program calls are signed by a Wallet Standard wallet
 (Phantom/Solflare), while Pollar handles onboarding, wallet creation, funding and the transfer into a
 member's inbox account. Full evidence and the four spike answers: [docs/pollar-spike.md](docs/pollar-spike.md).
+
+## Known limitations (Batch 7 state)
+
+- Mock yield source; boosted rate in Demo Sprint. A real deployment would use a lending adapter.
+- Deposits after `start_ts` strand in the inbox (the UI blocks them).
+- If a group misses the 80% threshold the reserve stays unpaid (`sweep_reserve` is post-MVP).
+- A colluding group can use its own waivers, bounded only by `max_waivers`.
+- SPL Token only.
+- The fiat ramp has no devnet corridors (docs/pollar-spike.md, Q3); the devnet faucet stands in.
+- Social writes trust the wallet address the client sends; no signature is verified server-side.
+- The two-wallet browser click-through still needs a human with Phantom; the on-chain paths are covered
+  by `devnet:ui` and `devnet:crank`.

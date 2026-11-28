@@ -58,9 +58,9 @@ export function dbPath(): string {
 
 function read(): Database {
   const file = dbPath();
-  if (!existsSync(file)) return structuredClone(DEFAULTS);
+  if (!existsSync(/*turbopackIgnore: true*/ file)) return structuredClone(DEFAULTS);
   try {
-    const parsed = JSON.parse(readFileSync(file, "utf8")) as Partial<Database>;
+    const parsed = JSON.parse(readFileSync(/*turbopackIgnore: true*/ file, "utf8")) as Partial<Database>;
     return { ...structuredClone(DEFAULTS), ...parsed };
   } catch {
     return structuredClone(DEFAULTS);
@@ -69,10 +69,10 @@ function read(): Database {
 
 function write(database: Database) {
   const file = dbPath();
-  mkdirSync(path.dirname(file), { recursive: true });
+  mkdirSync(/*turbopackIgnore: true*/ path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify(database, null, 2)}\n`);
-  renameSync(tmp, file);
+  writeFileSync(/*turbopackIgnore: true*/ tmp, `${JSON.stringify(database, null, 2)}\n`);
+  renameSync(/*turbopackIgnore: true*/ tmp, file);
 }
 
 const now = () => Math.floor(Date.now() / 1000);

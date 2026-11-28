@@ -19,6 +19,7 @@ import {
 import {
   findInboxPda,
   findMemberPda,
+  findReservePda,
   findPactPda,
   getClaimMaturedInstructionAsync,
   getCreatePactInstructionAsync,
@@ -177,6 +178,33 @@ export async function voteWaiver(
     mint,
   });
   return { signature: await sendInstructions(ctx, [instruction]) };
+}
+
+/**
+ * Backer top-up: a plain transfer into the pact's reserve, which funds the group
+ * completion bonus. No instruction - just a token transfer to a PDA account.
+ */
+export async function topUpReserve(
+  ctx: WalletContext,
+  pact: Address,
+  mint: Address,
+  amount: bigint,
+): Promise<SentTransaction> {
+  const [reserve] = await findReservePda({ pact });
+  const [source] = await findAssociatedTokenPda({
+    owner: ctx.signer.address,
+    mint,
+    tokenProgram: TOKEN_PROGRAM_ADDRESS,
+  });
+  const transfer = getTransferCheckedInstruction({
+    source,
+    mint,
+    destination: reserve,
+    authority: ctx.signer,
+    amount,
+    decimals: USDC_DECIMALS,
+  });
+  return { signature: await sendInstructions(ctx, [transfer]) };
 }
 
 /** claim_matured: permissionless; anyone can settle a mature member. */

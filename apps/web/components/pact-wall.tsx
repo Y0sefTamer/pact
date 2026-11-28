@@ -1,0 +1,91 @@
+"use client";
+
+// The Pact Wall: cheers live off-chain (AGENTS 4.7) and are optimistic.
+import { useEffect, useState } from "react";
+import { shortAddress } from "@/lib/pact/format";
+import { Button, Card, SectionTitle, StatusBanner, type Status } from "./ui";
+
+interface Cheer {
+  from: string;
+  text: string;
+  at: number;
+}
+
+export function PactWall({ pact, from, names }: { pact: string; from: string | null; names: Record<string, string> }) {
+  const [cheers, setCheers] = useState<Cheer[]>([]);
+  const [text, setText] = useState("");
+  const [status, setStatus] = useState<Status>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    void fetch(`/api/pacts/${pact}`)
+      .then((response) => response.json() as Promise<{ cheers?: Cheer[] }>)
+      .then((json) => {
+        if (alive && json.cheers) setCheers(json.cheers);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [pact]);
+
+  async function send() {
+    if (!from || !text.trim()) return;
+    const optimistic = { from, text: text.trim(), at: Date.now() / 1000 };
+    setCheers((current) => [...current, optimistic]);
+    setText("");
+    setBusy(true);
+    setStatus({ kind: "pending", message: "Posting…" });
+    try {
+      const response = await fetch(`/api/pacts/${pact}/cheers`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ from, text: optimistic.text }),
+      });
+      const json = (await response.json()) as { ok?: boolean; error?: string; cheers?: Cheer[] };
+      if (!response.ok || !json.ok) throw new Error(json.error ?? "Could not post");
+      if (json.cheers) setCheers(json.cheers);
+      setStatus({ kind: "success", message: "Cheer posted." });
+    } catch (error) {
+      setCheers((current) => current.filter((cheer) => cheer !== optimistic));
+      setStatus({ kind: "error", message: (error as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card>
+      <SectionTitle hint={`${cheers.length} cheer${cheers.length === 1 ? "" : "s"}`}>The Pact Wall</SectionTitle>
+      {cheers.length === 0 ? (
+        <p className="text-sm text-stone-500">No cheers yet. Be the first to say something kind.</p>
+      ) : (
+        <ul className="space-y-2">
+          {cheers.slice(-12).map((cheer, index) => (
+            <li key={`${cheer.at}-${index}`} className="rounded-2xl bg-stone-50 px-3 py-2 text-sm text-stone-700">
+              <span className="font-medium text-stone-900">{names[cheer.from] ?? shortAddress(cheer.from)}</span>{" "}
+              {cheer.text}
+            </li>
+          ))}
+        </ul>
+      )}
+      {from ? (
+        <div className="mt-3 flex gap-2">
+          <input
+            value={text}
+            maxLength={120}
+            onChange={(event) => setText(event.target.value)}
+            placeholder="Say something encouraging"
+            className="min-w-0 flex-1 rounded-2xl bg-white px-3 py-2 text-sm ring-1 ring-stone-300 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+            aria-label="Cheer"
+          />
+          <Button size="sm" onClick={() => void send()} loading={busy} disabled={!text.trim()}>
+            Cheer
+          </Button>
+        </div>
+      ) : null}
+      <StatusBanner status={status} />
+    </Card>
+  );
+}

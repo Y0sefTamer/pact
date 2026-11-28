@@ -1,8 +1,6 @@
 import { addCheer, listCheers } from "@/lib/social/store";
 import { ADDRESS_RE, badRequest, isMember } from "@/lib/social/verify";
 
-export const runtime = "nodejs";
-
 export async function GET(_request: Request, { params }: { params: Promise<{ pact: string }> }) {
   const { pact } = await params;
   if (!ADDRESS_RE.test(pact)) return badRequest("Invalid pact address.");

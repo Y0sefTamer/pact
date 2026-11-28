@@ -14,6 +14,7 @@ import {
   joinPact,
   reconcileDeposit,
   requestWaiver,
+  topUpReserve,
   voteWaiver,
 } from "@/lib/pact/actions";
 import { humanizeError } from "@/lib/pact/errors";
@@ -22,6 +23,7 @@ import { WAIVER_REASONS, reasonLabel } from "@/lib/pact/reasons";
 import { templateById } from "@/lib/pact/templates";
 import { memberPdaFor, type Rpc } from "@/lib/pact/read";
 import { RulesCard } from "@/components/rules-card";
+import { PactWall } from "@/components/pact-wall";
 import { Countdown } from "@/components/countdown";
 import { Button, Card, Empty, Pill, SectionTitle, Stat, StatusBanner, type Status } from "@/components/ui";
 
@@ -177,6 +179,35 @@ export function PactScreen({ address }: { address: string }) {
       {myMember && myMember.status === EXITED ? <Empty>You left this pact. Your money is back in your wallet.</Empty> : null}
       {myMember && myMember.status === WAIVED ? <Empty>The group let you out with your interest. Take care.</Empty> : null}
       {myMember && myMember.status === CLAIMED ? <Empty>All settled — your payout is in your wallet.</Empty> : null}
+
+      <MembersCard pact={pact.address} members={snapshot.members} viewer={wallet} open={pact.status === OPEN} />
+
+      <Card>
+        <SectionTitle hint="a little help for the group bonus">Back the group</SectionTitle>
+        <p className="text-sm leading-relaxed text-stone-600">
+          Anyone can top up the reserve with a plain transfer. It pays the group bonus if enough people finish.
+        </p>
+        <Button
+          variant="secondary"
+          size="sm"
+          className="mt-3"
+          loading={busy === "backer"}
+          disabled={!ctx || busy !== null}
+          onClick={() =>
+            ctx &&
+            run(
+              "backer",
+              "Sending your top-up…",
+              () => topUpReserve(ctx, pact.address, pact.mint, 5_000_000n),
+              "Thank you — the group bonus just got bigger.",
+            )
+          }
+        >
+          Add $5 to the group bonus
+        </Button>
+      </Card>
+
+      <PactWall pact={address} from={wallet} names={{}} />
 
       <RulesCard
         template={pact.template}
@@ -616,6 +647,72 @@ function WaiverCard({
           Not now
         </Button>
       </div>
+    </Card>
+  );
+}
+
+
+function MembersCard({
+  pact,
+  members,
+  viewer,
+  open,
+}: {
+  pact: Address;
+  members: NonNullable<ReturnType<typeof usePact>["snapshot"]>["members"];
+  viewer: string | null;
+  open: boolean;
+}) {
+  const [status, setStatus] = useState<Status>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  async function nudge(to: string) {
+    if (!viewer) return;
+    setBusy(to);
+    setStatus({ kind: "pending", message: "Sending a friendly nudge…" });
+    try {
+      const response = await fetch(`/api/pacts/${pact}/nudge`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ from: viewer, to }),
+      });
+      const json = (await response.json()) as { ok?: boolean; error?: string };
+      if (!response.ok || !json.ok) throw new Error(json.error ?? "Could not nudge");
+      setStatus({ kind: "success", message: "Nudge sent. No money talk, promise." });
+    } catch (error) {
+      setStatus({ kind: "error", message: humanizeError(error) });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <Card>
+      <SectionTitle hint={`${members.length} in`}>Who&apos;s in</SectionTitle>
+      <ul className="divide-y divide-stone-100">
+        {members.map((member, index) => (
+          <li key={member.address} className="flex items-center justify-between gap-3 py-2 text-sm">
+            <span className="font-medium text-stone-800">
+              Member {index + 1}
+              {member.owner === viewer ? " (you)" : ""}
+            </span>
+            <span className="flex items-center gap-2 text-xs text-stone-500">
+              {member.status === 0 ? "hasn't added money yet" : member.status === 1 ? "funded" : member.status === 2 ? "left" : member.status === 3 ? "waived" : "paid"}
+              {open && member.status === 0 && member.owner !== viewer ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  loading={busy === member.owner}
+                  onClick={() => void nudge(member.owner)}
+                >
+                  Nudge
+                </Button>
+              ) : null}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <StatusBanner status={status} />
     </Card>
   );
 }

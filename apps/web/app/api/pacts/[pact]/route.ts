@@ -1,8 +1,6 @@
 import { getPactMeta, listCheers, listProfiles, upsertPactMeta } from "@/lib/social/store";
 import { ADDRESS_RE, badRequest } from "@/lib/social/verify";
 
-export const runtime = "nodejs";
-
 /** Pact wall payload: title/emoji, member display names and the cheers. */
 export async function GET(_request: Request, { params }: { params: Promise<{ pact: string }> }) {
   const { pact } = await params;

@@ -1,8 +1,6 @@
 import { canNudge, recordNudge } from "@/lib/social/store";
 import { ADDRESS_RE, badRequest, loadSnapshot } from "@/lib/social/verify";
 
-export const runtime = "nodejs";
-
 /**
  * A nudge goes only to an unfunded member, only while the join window is open,
  * once per recipient per day, and the message is fixed (never about money).
