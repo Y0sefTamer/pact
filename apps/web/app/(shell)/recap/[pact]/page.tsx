@@ -68,7 +68,7 @@ async function Recap({ params }: Pick<PageProps<"/recap/[pact]">, "params">) {
               {[
                 { label: "Deposited together", value: formatUsdc(totalSaved) },
                 { label: "Interest earned", value: formatUsdc(interest, { precise: true }) },
-                { label: "Group bonus", value: formatUsdc(bonus, { precise: true }) },
+                { label: "Group Bonus", value: formatUsdc(bonus, { precise: true }) },
                 { label: "Longest held", value: `${Math.floor(longestHeld / 86_400)} days` },
               ].map((item) => (
                 <div key={item.label} className="rounded-2xl border border-hairline bg-white p-5">

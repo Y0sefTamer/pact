@@ -132,10 +132,10 @@ export function AccountChipsView({ email, wallet, onEmail, onWallet }: ChipsFixt
           className={`h-2 w-2 shrink-0 rounded-full ${email.signedIn ? "bg-yield-bright" : "bg-muted-quiet"}`}
         />
         <span className="min-w-0">
-          <span className="block text-xs font-semibold leading-tight text-white">
-            {email.signedIn ? "Email signed in" : email.canUse ? "Email · Sign in" : "Email unavailable"}
+          <span className="block text-xs font-semibold leading-tight text-white">Email</span>
+          <span className="block whitespace-nowrap text-[10px] leading-tight text-muted-quiet">
+            {email.signedIn ? "Adds money" : email.canUse ? "Sign in" : "Unavailable"}
           </span>
-          <span className="block text-[10px] leading-tight text-muted-quiet">For adding money</span>
         </span>
       </button>
 
@@ -147,24 +147,20 @@ export function AccountChipsView({ email, wallet, onEmail, onWallet }: ChipsFixt
         >
           <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-yield-bright" />
           <span className="min-w-0">
-            <span className="block text-xs font-semibold leading-tight tabular-nums text-white">
-              {shortAddress(wallet.address ?? "")}
+            <span className="block text-xs font-semibold leading-tight text-white">Wallet</span>
+            <span className="block whitespace-nowrap text-[10px] leading-tight tabular-nums text-muted-quiet">
+              Joins &amp; votes
             </span>
-            <span className="block text-[10px] leading-tight text-muted-quiet">For joining and votes</span>
           </span>
         </button>
       ) : (
-        <button
-          type="button"
-          onClick={onWallet}
-          className={`${CHIP} bg-crimson hover:bg-crimson/90`}
-        >
+        <button type="button" onClick={onWallet} className={`${CHIP} bg-crimson hover:bg-crimson/90`}>
           <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-white" />
           <span className="min-w-0">
-            <span className="block text-xs font-semibold leading-tight text-white">
+            <span className="block whitespace-nowrap text-xs font-semibold leading-tight text-white">
               {wallet.busy ? "Connecting…" : "Connect wallet"}
             </span>
-            <span className="block text-[10px] leading-tight text-white/80">For joining and votes</span>
+            <span className="block whitespace-nowrap text-[10px] leading-tight text-white/80">Joins &amp; votes</span>
           </span>
         </button>
       )}
@@ -192,52 +188,48 @@ export type GateFixture = {
   walletReady: boolean;
   /** True when no browser wallet is injected at all. */
   noWallet: boolean;
-  action: string;
   onConnect: () => void;
 };
 
-export function WalletGateView({ emailSignedIn, walletReady, noWallet, action, onConnect }: GateFixture) {
+export function WalletGateView({ emailSignedIn, walletReady, noWallet, onConnect }: GateFixture) {
   if (walletReady) return null;
   return (
     <div className="rounded-2xl border border-alert-line bg-alert-tint p-5">
       <p className="eyebrow text-[11px] text-crimson">Wallet needed</p>
-      <h2 className="display mt-2 text-[24px] text-ink">Connect a wallet to {action}</h2>
+      <h2 className="display mt-2 text-[24px] text-ink">Connect a wallet to continue</h2>
       <p className="mt-2 text-sm leading-relaxed text-body">
         {emailSignedIn
           ? "You're signed in with email, which adds money but can't sign this step."
-          : "This step is signed by a wallet, not by email."}
+          : "This step is signed by a wallet. Email on its own can't sign it."}
       </p>
-      <div className="mt-4">
-        <Button size="sm" onClick={onConnect}>
-          Connect wallet
-        </Button>
+      <div className="mt-4 max-w-[320px]">
+        <Button onClick={onConnect}>Connect wallet</Button>
       </div>
       {noWallet ? (
-      <p className="mt-3 text-xs leading-relaxed text-body-soft">
-        No wallet found. Install Phantom, switch it to Solana Devnet, then reload.{" "}
-        <a
-          href="https://phantom.app/download"
-          target="_blank"
-          rel="noreferrer"
-          className="font-semibold text-crimson underline underline-offset-2"
-        >
-          Get Phantom
-        </a>
-      </p>
+        <p className="mt-3 text-xs leading-relaxed text-body-soft">
+          No wallet found. Install Phantom, switch it to Solana Devnet, then reload.{" "}
+          <a
+            href="https://phantom.app/download"
+            target="_blank"
+            rel="noreferrer"
+            className="font-semibold text-crimson underline underline-offset-2"
+          >
+            Get Phantom
+          </a>
+        </p>
       ) : null}
     </div>
   );
 }
 
 /** Shown wherever a wallet signature is required and the wallet is missing. */
-export function WalletGate({ action = "continue" }: { action?: string }) {
+export function WalletGate() {
   const { wallet, email, wallets, open } = useAccount();
   return (
     <WalletGateView
       emailSignedIn={email.signedIn}
       walletReady={wallet.ready}
       noWallet={wallets.length === 0}
-      action={action}
       onConnect={() => open("wallet")}
     />
   );
@@ -247,7 +239,7 @@ export function WalletGate({ action = "continue" }: { action?: string }) {
 // Sheet
 
 function SignInSheet({ section, onClose }: { section: Section; onClose: () => void }) {
-  const { email, wallets, loginEmail } = useAccount();
+  const { email, wallet, wallets, loginEmail } = useAccount();
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -287,6 +279,11 @@ function SignInSheet({ section, onClose }: { section: Section; onClose: () => vo
       <p className="mt-1 text-sm leading-relaxed text-body-soft">
         Phantom, Solflare or any supported browser wallet. Signs creating, joining, leaving early and votes.
       </p>
+      {wallet.ready ? (
+        <p className="mt-2 text-xs font-medium tabular-nums text-yield-deep">
+          Connected · {shortAddress(wallet.address ?? "")}
+        </p>
+      ) : null}
       {wallets.length > 0 ? (
         <div className="mt-3 flex flex-wrap gap-2">
           {wallets.map((wallet) => (

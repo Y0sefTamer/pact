@@ -67,7 +67,6 @@ export function AccountStateFixtures() {
                 emailSignedIn={state.email.signedIn}
                 walletReady={state.wallet.ready}
                 noWallet={state.noWallet}
-                action="create a pact"
                 onConnect={() => undefined}
               />
             )}

@@ -162,7 +162,7 @@ export default function DesignPage() {
             </Money>
             <div className="mt-5 grid grid-cols-2 gap-3">
               <Stat label="Interest so far" value="+$4.12" sub="Paid at the end date" />
-              <Stat label="Group bonus" value="$0.00" sub="Needs 80% to finish" />
+              <Stat label="Group Bonus" value="$0.00" sub="Needs 80% to finish" />
             </div>
             <div className="mt-5">
               <Eyebrow>Deposits in</Eyebrow>
@@ -181,7 +181,7 @@ export default function DesignPage() {
               +$4.12 interest
             </Money>
             <div className="mt-5 grid grid-cols-2 gap-3">
-              <Stat tone="dark" label="Group bonus" value="$0.00" sub="At maturity" />
+              <Stat tone="dark" label="Group Bonus" value="$0.00" sub="At maturity" />
               <Stat tone="dark" label="Days left" value="12" sub="Ends Dec 10" />
             </div>
             <div className="mt-5">

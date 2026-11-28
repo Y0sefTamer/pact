@@ -117,6 +117,12 @@ export function NewPact({ showDemo }: { showDemo: boolean }) {
             </div>
           </div>
 
+          {/* The wallet warning comes before the rules, so it never appears as a
+              surprise when the create button turns out to be disabled. */}
+          <div className="mt-8 max-w-[560px]">
+            <WalletGate />
+          </div>
+
           {selected ? (
             <div className="mt-14 flex flex-col gap-6">
               <StepHeader number="02" title="Check the rules" hint="Plain words, no fine print." />
@@ -144,14 +150,14 @@ export function NewPact({ showDemo }: { showDemo: boolean }) {
                 </p>
               </Card>
 
-              <WalletGate action="create a pact" />
-
               <div className="max-w-[420px]">
                 <Button onClick={() => void handleCreate()} disabled={!address || busy} loading={busy}>
                   {busy ? "Confirming…" : "Create the pact"}
                 </Button>
                 {!address ? (
-                  <p className="mt-2 text-center text-xs text-muted">Connect a wallet in the top bar to sign this step.</p>
+                  <p className="mt-2 text-center text-xs text-muted">
+                    A wallet signs this step — connect one above to continue.
+                  </p>
                 ) : null}
                 <TxState status={status} />
               </div>

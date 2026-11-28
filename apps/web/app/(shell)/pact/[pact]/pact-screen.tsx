@@ -96,9 +96,9 @@ export function PactScreen({ address }: { address: string }) {
         minMembers={pact.minMembers}
         aside={
           <div className="flex flex-col gap-4">
-            {!wallet ? <WalletGate action="join this pact" /> : null}
+            {!wallet ? <WalletGate /> : null}
 
-            {wallet && !myMember && pact.status === OPEN ? (
+            {!myMember && pact.status === OPEN ? (
               <Card pad="lg">
                 <Eyebrow tone="brand">Join</Eyebrow>
                 <h2 className="display mt-2 text-[26px] text-ink">Join this pact</h2>
@@ -121,6 +121,9 @@ export function PactScreen({ address }: { address: string }) {
                   >
                     {busy === "join" ? "Confirming…" : `Join for ${formatUsdc(pact.minDeposit)}`}
                   </Button>
+                  {!wallet ? (
+                    <p className="mt-2 text-center text-xs text-muted">A wallet signs this step — connect one above.</p>
+                  ) : null}
                 </div>
               </Card>
             ) : null}
@@ -170,7 +173,7 @@ export function PactScreen({ address }: { address: string }) {
             <MembersCard pact={pact.address} members={snapshot.members} viewer={wallet} open={pact.status === OPEN} />
 
             <Card pad="lg">
-              <SectionTitle hint="anyone can help">Back the group bonus</SectionTitle>
+              <SectionTitle hint="anyone can help">Back the Group Bonus</SectionTitle>
               <p className="text-sm leading-relaxed text-body-soft">
                 Anyone can add a little extra to the group bonus. It is paid out when enough people finish.
               </p>
@@ -190,7 +193,7 @@ export function PactScreen({ address }: { address: string }) {
                   )
                 }
               >
-                Add $5 to the group bonus
+                Add $5 to the Group Bonus
               </Button>
             </Card>
 
@@ -438,7 +441,7 @@ function Dashboard({
           sub="yours if you stay"
         />
         <Stat
-          label="Group bonus if you finish"
+          label="Group Bonus if you finish"
           value={formatUsdc(keepIfStay, { precise: true })}
           sub={`${percent(pact.fundedCount, pact.startCount)}% on track`}
         />
